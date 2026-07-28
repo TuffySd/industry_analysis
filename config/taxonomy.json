@@ -1,0 +1,24 @@
+{
+  "taxonomy_version": "0.1.0",
+  "dimensions": [
+    {"id": "market-size", "name": "市场规模与增长"},
+    {"id": "cycle", "name": "周期位置与拐点"},
+    {"id": "supply", "name": "供给、产能与资本开支"},
+    {"id": "demand", "name": "需求与下游结构"},
+    {"id": "inventory", "name": "库存"},
+    {"id": "pricing", "name": "现货价、合同价与传导"},
+    {"id": "technology", "name": "产品结构与技术路线"},
+    {"id": "profitability", "name": "成本、ASP、良率与盈利"},
+    {"id": "competition", "name": "竞争格局与战略"},
+    {"id": "risk", "name": "情景、催化与风险"}
+  ],
+  "aliases": {
+    "bit growth": "位元增长",
+    "容量增长": "位元增长",
+    "库存水位": "库存",
+    "inventory days": "库存天数",
+    "spot price": "现货价格",
+    "contract price": "合同价格"
+  }
+}
+

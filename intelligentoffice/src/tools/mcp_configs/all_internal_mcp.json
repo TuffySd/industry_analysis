@@ -1,0 +1,19 @@
+//{
+//  "mcpServers": {
+//    "AllInternalMCP": {
+//      "type": "streamableHttp",
+//      "description": "内网综合 MCP 服务，包含财务数据、公司信息、分红数据、利润数据、能力分析、技术指标、新闻公告、研报数据、龙虎榜、行情数据等全部功能模块",
+//      "isActive": true,
+//      "name": "内网综合数据服务",
+//      "baseUrl": "http://10.15.108.126:9228/mcp",
+//      "auth": {
+//        "type": "oauth2",
+//        "tokenManagerName": "all_internal_mcp",
+//        "clientId": "${INTERNAL_MCP_CLIENT_ID}",
+//        "clientSecret": "${INTERNAL_MCP_CLIENT_SECRET}",
+//        "tokenUrl": "http://10.15.108.126:5626/oauth2/token"
+//      },
+//      "headers": {}
+//    }
+//  }
+//}

@@ -1,0 +1,1238 @@
+{
+  "_description": "意图-SKILL映射配置：定义用户意图与SKILL的对应关系，以及策略优先级",
+  "_version": "2.0.0",
+  "mappings": [
+    {
+      "intent_type": "BASIC_OFFICE.ASSIGN_AND_SCORE",
+      "intent_name": "出题与评分",
+      "description": "出题和打分技能，用于智能学习场景。支持基于文档生成问答题目，以及对用户答案进行智能评分。",
+      "skills": ["assign_and_score"],
+      "strategy_priority": {
+        "core": ["assign_and_score"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我出题，我要答题和打分",
+        "我要出题练习和打分"
+      ]
+    },
+    {
+      "intent_type": "BASE.TEXT_TO_IMAGE",
+      "intent_name": "文生图",
+      "description": "帮助用户生成图片base64",
+      "skills": ["text_to_image"],
+      "strategy_priority": {
+        "core": ["text_to_image"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我生成一张小猫钓鱼的图片,图片比例要求1:1",
+        "帮我生成一张图片：一个小男孩打篮球"
+      ]
+    },
+    {
+      "intent_type": "BASE.IMAGE_TO_IMAGE",
+      "intent_name": "图生图",
+      "description": "根据用户对传入的图片进行的描述生成新的图片",
+      "skills": ["image_to_image"],
+      "strategy_priority": {
+      "core": ["image_to_image"],
+      "secondary": [],
+      "supplementary": []
+      },
+      "typical_questions": [
+      "图生图，参考这张图片 https://example.com/pic.png，把它变成梵高风格的油画。",
+      "编辑图片：把 https://example.com/pic1.png 图片背景换成海滩。"
+      ]
+    },
+    {
+      "intent_type": "BASE.TRANSLATION_TEXT",
+      "intent_name": "智能翻译",
+      "description": "帮助用户翻译文本内容",
+      "skills": ["translation_text"],
+      "strategy_priority": {
+        "core": ["translation_text"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我翻译一下：大漠孤烟直",
+        "帮我翻译成德语：长河落日圆",
+        "帮我翻译一下这个图片里面的内容:https://example.com/image.jpg"
+      ]
+    },
+    {
+      "intent_type": "BASE.EMPLOYEE_FIND",
+      "intent_name": "以事找人",
+      "description": "帮助用户找到某个系统、平台、业务或岗位对应的负责人或相关人员",
+      "skills": ["employee_find"],
+      "strategy_priority": {
+        "core": ["employee_find"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "谁负责XX系统",
+        "XX业务的接口人是谁?",
+        "负责XX数据分析的人是谁",
+        "谁能帮我解决XX问题",
+        "XX负责人是谁",
+        "XX负责人",
+        "XX系统负责人",
+        "Call浦统一协同系统负责人是谁",
+        "OA系统接口人是谁",
+        "XX平台负责人"
+      ]
+    },
+    {
+      "intent_type": "BASE.KNOWLEDGE_QA",
+      "intent_name": "知识问答",
+      "description": "银行场景通用知识问答，可以进行业务知识、概念、术语解释，或基础信息查询",
+      "skills": ["knowledge_qa"],
+      "strategy_priority": {
+        "core": ["knowledge_qa"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "什么是浦闪贷",
+        "普惠金融",
+        "怎么办理浦闪贷业务",
+        "浦发三超是什么"
+      ]
+    },
+    {
+      "intent_type": "DOCUMENT.FINANCIAL_REPORT_RECOGNITION",
+      "intent_name": "财报识别",
+      "description": "识别用户上传的财报图片或纯财报表格 PDF，将复杂表格准确还原为 HTML table 编码",
+      "skills": ["financial_report_recognition"],
+      "strategy_priority": {
+        "core": ["financial_report_recognition"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我识别这些财报",
+        "识别财务报表图片",
+        "把财报 PDF 转成 HTML 表格"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.DINNER",
+      "intent_name": "晚餐申请",
+      "description": "员工申请晚餐，按地点 / 日期 / 审批权限 / 审批人流程返回就餐申请卡片，确认后提交申请；同家族另有进度查询 / 审批 / 二维码三个子意图",
+      "skills": ["dining_application"],
+      "strategy_priority": {
+        "core": ["dining_application"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "我要申请晚餐",
+        "申请明天上海外滩的晚餐",
+        "帮我订今天的晚饭"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.PROGRESS_QUERY",
+      "intent_name": "就餐申请进度查询",
+      "description": "查询当前用户的就餐申请记录列表，展示进度（通过/审核中/失败/超时/未消费）、地点、审批人等",
+      "skills": ["dining_progress_query"],
+      "strategy_priority": {
+        "core": ["dining_progress_query"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "我的晚餐申请审核怎么样了",
+        "查一下我最近的就餐申请",
+        "看看我提交的晚餐申请进度"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.APPROVAL",
+      "intent_name": "就餐审批",
+      "description": "审批人查看自己的待审批就餐申请前 10 条记录卡片；翻页/同意/拒绝由前端卡片通过独立 HTTP 接口直接驱动，不再走 Agent。区别于 PROGRESS_QUERY（申请人查自己的进度），本意图用于审批人侧",
+      "skills": ["dining_approval"],
+      "strategy_priority": {
+        "core": ["dining_approval"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "我要审批就餐申请",
+        "看一下我要审批的晚餐",
+        "待审批申请"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.QRCODE",
+      "intent_name": "就餐二维码展示",
+      "description": "返回当前部署环境对应的就餐二维码 H5 地址链接，用户点开后扫码就餐",
+      "skills": ["dining_qrcode"],
+      "strategy_priority": {
+        "core": ["dining_qrcode"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "打开就餐二维码",
+        "我要刷码就餐",
+        "给我就餐二维码",
+        "就餐扫码"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.TRAVELA_APPLY",
+      "intent_name": "差旅申请",
+      "description": "员工需要申请出差时使用",
+      "skills": ["travel_apply"],
+      "strategy_priority": {
+        "core": ["travel_apply"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我发起差旅申请",
+        "我要申请出差"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.TRAVELA_APPLY_QUERY",
+      "intent_name": "差旅申请查询",
+      "description": "员工需要查询已申请出差时使用，包括查询出差申请单、审批状态等",
+      "skills": ["travel_apply_query"],
+      "strategy_priority": {
+        "core": ["travel_apply_query"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "我要查询出差申请",
+        "我申请的出差有哪些",
+        "查询下我的差旅申请进度"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.TRAVEL_PENDING_APPROVAL_QUERY",
+      "intent_name": "待审批差旅申请查询",
+      "description": "员工需要查询当前需要自己审批的差旅申请,查询待审批列表",
+      "skills": ["travel_pending_approval_query"],
+      "strategy_priority": {
+        "core": ["travel_pending_approval_query"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "查询我需要审批的差旅申请单",
+        "我有哪些要审批的出差单"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.DOCUMENT_ASSISTANT",
+      "intent_name": "文档智能助手",
+      "description": "用户提供文档下载链接，或直接粘贴文本，要求改写 / 润色 / 扩写 / 续写、生成报告 / 方案 / 通知 / 邮件 / 宣传文案 / 演讲稿、提炼要点 / 生成摘要 / 整理行动项、生成 QA 对，或基于原文回答具体问题。",
+      "skills": ["document_assistant"],
+      "strategy_priority": {
+        "core": ["document_assistant"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "把这份方案润色得更正式专业",
+        "基于上传的会议纪要整理一份正式公文",
+        "把这份长文档浓缩成 500 字摘要",
+        "根据这份产品介绍文档生成 10 组 QA 对",
+        "请总结一下《数字金盾立项报告》的核心要点"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.DOCUMENT_CHECKING",
+      "intent_name": "智能文档内容校对",
+      "skills": ["document_checking"],
+      "description": "文档校对技能，根据用户上传的文档内容，进行校对字词错误、标点错误、逻辑错误等，并返回给前端内容。",
+      "strategy_priority": { "core": ["document_checking"], "secondary": [ ], "supplementary": [ ] },
+      "typical_questions": [
+            "校对文档内容",
+            "帮我校对下文档"
+          ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SMART_MEETING",
+      "intent_name": "会议室预定",
+      "skills": ["meetingroom_booking"],
+      "strategy_priority": {
+        "core": ["meetingroom_booking"],
+        "secondary": [],
+        "supplementary": []
+      },
+         "typical_questions": [
+        "预定会议室",
+        "帮我订一个明天下午2点的会议室",
+        "预定周五上午的会议室",
+        "帮我预定浦银中心A座明天早上十点的会议室"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SCHEDULE_BOOKING",
+      "intent_name": "日程预约",
+      "skills": ["schedule_booking"],
+      "strategy_priority": {
+        "core": ["schedule_booking"],
+        "secondary": [],
+        "supplementary": []
+      },
+         "typical_questions": [
+        "下午3点拉个线上会。",
+        "预约一个明天上午的项目复盘Call浦会。",
+        "约一个明天下午三点的Call浦会议",
+        "预约一个会议日程"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SCHEDULE_MODIFY",
+      "intent_name": "日程查询与修改",
+      "skills": ["schedule_modify"],
+      "strategy_priority": {
+        "core": ["schedule_modify"],
+        "secondary": [],
+        "supplementary": []
+      },
+         "typical_questions": [
+        "查询我最近两天的日程。",
+        "我后天有哪些日程安排",
+        "明天早上的日程帮我增加张三、李四作为参会人",
+        "等会的线上会需要增加下张三并把时间往后延长一个小时"
+      ]
+    },
+        {
+      "intent_type": "BASIC_OFFICE.SCHEDULE_CANCEL",
+      "intent_name": "日程取消",
+      "skills": ["schedule_cancel"],
+      "strategy_priority": {
+        "core": ["schedule_cancel"],
+        "secondary": [],
+        "supplementary": []
+      },
+         "typical_questions": [
+        "帮我把我刚才定的日程取消",
+        "明天的日程我不去了，取消吧"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.FORMAT_CONVERSION",
+      "intent_name": "文档格式转化",
+      "description": "对用户上传的文档进行格式转化",
+      "skills": ["document_format_conversion"],
+      "strategy_priority": {
+        "core": ["document_format_conversion"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "将这份 pdf 文档转换成 ofd 格式",
+        "把 ppt 转换成 pdf",
+        "格式转换：目标格式为 docx"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SMART_NAVIGATION",
+      "intent_name": "系统功能导航",
+      "skills": [
+        "smart_navigation"
+      ],
+      "strategy_priority": {
+        "core": [
+          "smart_navigation"
+        ],
+        "secondary": [],
+        "supplementary": []
+      }
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.IPMP_DEMAND_QUERY",
+      "intent_name": "需求进度查询",
+      "description": "查询IPMP系统中的需求书列表或需求统计信息，支持按人员、日期范围、部门、需求书名称、三超标签等条件筛选",
+      "skills": ["ipmp_demand_query"],
+      "strategy_priority": {
+        "core": ["ipmp_demand_query"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我查询我本周提交的需求进度",
+        "帮我查询我上周提交的需求进度",
+        "帮我查询我上月提交的需求进度",
+        "帮我查询我上个季度的需求提交记录",
+        "帮我查询部门上周提交的需求进度",
+        "帮我查询刘晔晖本周提交的需求进度",
+        "帮我查询**需求进度",
+        "帮我查询我部需求进度概况/统计"
+      ]
+    },
+{
+        "intent_type": "BASIC_OFFICE.OCR_IMAGE",
+        "intent_name": "图片文字识别",
+        "description": "使用视觉大模型识别图片中的文字内容，严格原样输出",
+        "skills": ["ocr_image"],
+        "strategy_priority": {
+          "core": ["ocr_image"],
+          "secondary": [],
+          "supplementary": []
+        },
+        "typical_questions": [
+          "帮我识别这张图片中的文字",
+          "OCR识别一下这个截图",
+          "提取图片里的文字内容",
+          "读取这张图片上的文字"
+        ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.LEAVE_APPLICATION",
+      "intent_name": "请假申请",
+      "description": "员工通过自然语言申请请假",
+      "skills": ["leave_application"],
+      "strategy_priority": {
+        "core": ["leave_application"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "我想请假",
+        "帮我走一下请假流程",
+        "帮我提交一个请假申请",
+        "我要报备明天的请假"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.LEAVE_APPROVAL",
+      "intent_name": "请假审批",
+      "description": "员工通过自然语言审批请假",
+      "skills": ["leave_approval"],
+      "strategy_priority": {
+        "core": ["leave_approval"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "请假审批",
+        "我要批假",
+        "待审批请假列表查询"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.LEAVE_HISTORY",
+      "intent_name": "请假历史查询",
+      "description": "员工通过自然语言查询请假进度",
+      "skills": ["leave_history"],
+      "strategy_priority": {
+        "core": ["leave_history"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "查询请假进度",
+        "我的请假审批了吗",
+        "我有哪些请假？",
+        "我的请假进度",
+        "我的请假历史"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.MEETING_MINUTES",
+      "intent_name": "会议纪要生成",
+      "skills": ["meeting_minutes"],
+      "strategy_priority": { "core": ["meeting_minutes"], "secondary": [ ], "supplementary": [ ] }
+    },
+    {
+      "intent_type": "BASIC_OFFICE.MEETING_MINUTES_IMAGE",
+      "intent_name": "会议纪要生图",
+      "description": "会议纪要生图技能，将已生成的会议纪要（Markdown格式）转换为图片形式展示。当用户在会议纪要生成后表示需要生成图文时触发。",
+      "skills": ["meeting_minutes_image"],
+      "strategy_priority": {
+        "core": ["meeting_minutes_image"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "需要",
+        "要",
+        "好的",
+        "生成图片",
+        "生成",
+        "可以",
+        "是的"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.GOOD_NEWS_GENERATE",
+      "intent_name": "喜报生成",
+      "skills": [
+        "good_news_generate"
+      ],
+      "strategy_priority": {
+        "core": [
+          "good_news_generate"
+        ],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我制作理财销售的喜报",
+        "生成一张银行保险大单喜报。",
+        "我要发一个对公存款破亿的表彰喜报。",
+        "帮我生成喜报",
+        "生成销售喜报",
+        "批量生成喜报"
+      ]
+    },
+    {
+        "intent_type": "TODO_ASSISTANT.TODO_CREATE",
+        "intent_name": "待办任务创建",
+        "skills": [
+          "todo_create"
+        ],
+        "strategy_priority": {
+          "core": [
+            "todo_create"
+          ],
+          "secondary": [],
+          "supplementary": []
+        },
+      "typical_questions": [
+        "待会11点提醒我提交报告",
+        "明天14点系统投产提醒"
+      ]
+    },
+    {
+        "intent_type": "TODO_ASSISTANT.TODO_MANAGE",
+        "intent_name": "待办任务管理",
+        "skills": [
+          "todo_manage"
+        ],
+        "strategy_priority": {
+          "core": [
+            "todo_manage"
+          ],
+          "secondary": [],
+          "supplementary": []
+        },
+      "typical_questions": [
+        "帮我查询今日待办任务",
+        "帮我查询待办秘书的全量待办任务"
+      ]
+    },
+    {
+        "intent_type": "TODO_ASSISTANT.TODO_SUMMARY",
+        "intent_name": "工作报告生成",
+        "skills": [
+          "todo_summary"
+        ],
+        "strategy_priority": {
+          "core": [
+            "todo_summary"
+          ],
+          "secondary": [],
+          "supplementary": []
+        },
+      "typical_questions": [
+        "帮我总结当天工作",
+        "帮我总结本周工作"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.MEETINGROOM_MODIFY",
+      "intent_name": "会议室修改",
+      "skills": ["meetingroom_modify"],
+      "strategy_priority": {
+        "core": ["meetingroom_modify"],
+        "secondary": [],
+        "supplementary": []
+      },
+         "typical_questions": [
+        "把明天下午的会议改到上午" ,
+        "修改会议室地点到浦银中心A座" ,
+         "查看我的预定并把时间推迟一小时"
+           ]
+      },
+    {
+      "intent_type": "BASIC_OFFICE.MEETINGROOM_CANCEL",
+      "intent_name": "会议室取消",
+      "skills": ["meetingroom_cancel"],
+      "strategy_priority": {
+        "core": ["meetingroom_cancel"],
+        "secondary": [],
+        "supplementary": []
+      },
+         "typical_questions": [
+           "取消我刚才预定的会议室" ,
+           "取消周五上午9点的会议室"
+           ]
+      },
+    {
+      "intent_type": "BASIC_OFFICE.MEETINGROOM_SEARCH",
+      "intent_name": "会议室查询",
+      "skills": ["meetingroom_search"],
+      "strategy_priority": {
+        "core": ["meetingroom_search"],
+        "secondary": [],
+        "supplementary": []
+      },
+         "typical_questions": [
+          "查一下我定了哪些会议室" ,
+          "今天下午有哪些会议室是空闲的",
+          "帮我查询明天的合肥分中心13楼2号会议室今天下午2点是否空闲",
+          "帮我查询XXXX会议室今天下午2点是否空闲"
+           ]
+      },
+    {
+      "intent_type": "BASIC_OFFICE.NAVIGATE_PPT",
+      "intent_name": "导航PPT",
+      "skills": ["navigate_ppt"],
+      "strategy_priority": { "core": ["navigate_ppt"], "secondary": [ ], "supplementary": [ ] },
+      "typical_questions": [
+        "我要制作PPT",
+        "帮我做一个PPT",
+        "打开PPT制作",
+        "制作演示文稿",
+        "做PPT"
+      ]
+    },
+    {
+      "intent_type": "BASE.ORG_INFO_QUERY",
+      "intent_name": "组织信息查询",
+      "description": "查询一级部门人员数量、总行科技部团队数量或系统数量",
+      "skills": ["org_info_query"],
+      "strategy_priority": {
+        "core": ["org_info_query"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "我部有多少人",
+        "科技部多少人",
+        "总行科技发展部共多少个团队",
+        "我行共有多少个系统"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.PROFILE_MANAGEMENT",
+      "intent_name": "用户画像管理",
+      "description": "用户对自己画像信息的查看或主动修改请求（包含查看自己设置的偏好/常用项，以及修改/更新/设置画像字段）",
+      "skills": ["profile_management"],
+      "strategy_priority": {
+        "core": ["profile_management"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "把我的偏好就餐地点改为浦银中心C栋",
+        "以后我请假默认代理人是李四",
+        "更新我的办公地点为 B 座 10 楼",
+        "设置我的常用会议室为 10 楼会议室",
+        "把我的写作风格改为简洁高效",
+        "我的偏好就餐地点是什么",
+        "查一下我的常用请假代理人",
+        "看看我的画像",
+        "我的常用会议室是哪个"
+      ]
+    },
+     {
+      "intent_type": "PANDA_AGENT.PUBLIC_ACCOUNT_SUMMARY",
+      "intent_name": "服务号内容总结",
+      "description": "服务号内容总结技能，识别到PANDA_AGENT.PUBLIC_ACCOUNT_SUMMARY意图后，从输入文本中获取服务号名。当意图命中本skill后，**禁止**使用历史记忆，必须使用 `get_pub_id` 工具获取 `pub_id`, 必须使用 `submit_pub_account_summary` 工具提交总结任务。",
+      "skills": ["panda_agent_public_account_summary"],
+      "strategy_priority": {
+        "core": ["panda_agent_public_account_summary"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+       "@Panda Agent 总结一下统一支付服务号",
+       "@Panda Agent 帮我总结一下“AI服务”服务号"
+      ]
+     },
+     {
+      "intent_type": "PANDA_AGENT.NORMAL_TASK",
+      "intent_name": "PandaAgent任务",
+      "description": " PandaAgent任务技能，识别到 PANDA_AGENT.NORMAL_TASK 意图后，收集用户需求，**必须**调用 `fetch_push_run` 工具。完成文件下载、上传和任务提交的完整流程，返回 <card> 卡片。无论用户是否上传文件都必须调用工具。",
+      "skills": ["panda_agent_normal_task"],
+      "strategy_priority": {
+        "core": ["panda_agent_normal_task"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "@Panda Agent 帮我生成一份销售报表",
+        "@Panda Agent 请帮我写一份周报",
+        "@Panda Agent 请帮我整理一下会议纪要",
+        "@Panda Agent 请帮我生成一份月度总结报告",
+        "@Panda Agent 请帮我总结一下统一支付服务号"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.RPA.QUERY",
+      "intent_name": "查询 RPA 应用",
+      "description": "查询当前用户名下所有 RPA 处理过程列表 (说明书 3.1)",
+      "skills": ["rpa_management"],
+      "strategy_priority": {
+        "core": ["rpa_management"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "查询 RPA 应用",
+        "我有哪些 RPA",
+        "列出 RPA",
+        "查 IE 相关的 RPA"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.RPA.EXECUTE",
+      "intent_name": "执行 RPA 应用",
+      "description": "按名称/序号执行选中的 RPA (说明书 3.2)",
+      "skills": ["rpa_management"],
+      "strategy_priority": {
+        "core": ["rpa_management"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "帮我执行邮件回复统计 RPA 应用",
+        "运行 IE 统一认证登录",
+        "跑数据日报巡检"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.RPA.STATUS",
+      "intent_name": "查询 RPA 运行状态",
+      "description": "查询某区间内 RPA 运行状态 (4 列 markdown 表, 说明书 3.3)",
+      "skills": ["rpa_management"],
+      "strategy_priority": {
+        "core": ["rpa_management"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "查 RPA 状态",
+        "近三天的 RPA 状态",
+        "昨天的 RPA 运行情况"
+      ]
+    },
+    {
+      "intent_type": "BASE.CONF_IMAGE_GENERATION",
+      "intent_name": "头像生成",
+      "description": "根据用户对传入的图片进行的描述生成新的图片",
+      "skills": ["conf_image_generation"],
+      "strategy_priority": {
+      "core": ["conf_image_generation"],
+      "secondary": [],
+      "supplementary": []
+      },
+      "typical_questions": [
+      "参考这张图片 https://example.com/pic.png，把它变成卡通风格图片。",
+      "编辑图片：把 https://example.com/pic1.png 变成Q版风格的图片"
+      ]
+    },
+    {
+      "intent_type": "BASE.CONF_AGENDA_INQUIRY",
+      "intent_name": "议程卡片查询",
+      "description": "根据用户的描述查询活动议程卡片",
+      "skills": ["conf_agenda_inquiry"],
+      "strategy_priority": {
+      "core": ["conf_agenda_inquiry"],
+      "secondary": [],
+      "supplementary": []
+      },
+      "typical_questions": [
+      "帮我按照用户的描述查询活动议程卡片"
+      ]
+    },
+    {
+      "intent_type": "FINANCE.STORAGE_INDUSTRY_REPORT",
+      "intent_name": "存储行业研究报告生成",
+      "description": "生成 DRAM、NAND Flash、HBM、企业级 SSD 或数据存储相关的深度行业研究报告，强调最新数据、证据溯源、供需周期、技术演进和竞争格局",
+      "skills": ["generate-storage-industry-report"],
+      "strategy_priority": {
+        "core": ["generate-storage-industry-report"],
+        "secondary": [],
+        "supplementary": []
+      },
+      "typical_questions": [
+        "生成一份存储行业深度分析报告",
+        "分析 DRAM 和 NAND Flash 的供需周期与价格趋势",
+        "写一份 HBM 市场空间和竞争格局研究报告",
+        "生成企业级 SSD 行业研究报告"
+      ]
+    }
+  ],
+  "skill_definitions": {
+    "stock_analysis": {
+      "name": "股票行情分析",
+      "description": "查询和分析股票实时行情、历史走势以及相对强弱对比",
+      "dimensions": ["实时行情查询", "历史区间走势分析", "相对大盘强弱对比"],
+      "mcp_tools": ["market-cmapi00065924", "market-cmapi010845"]
+    },
+    "valuation_analysis": {
+      "name": "估值分析",
+      "description": "PE/PB/PS/EV-EBITDA/PEG估值分析",
+      "dimensions": ["估值水平", "财务健康度", "经营护城河", "成长性与潜力"],
+      "mcp_tools": ["getQuoteDyna", "getStockCorpProfit", "getIndustryData", "getResearchReport"]
+    },
+    "financial_analysis": {
+      "name": "财务分析",
+      "description": "盈利能力、偿债能力、现金流质量、运营效率",
+      "dimensions": ["盈利能力", "偿债能力", "现金流质量", "运营效率"],
+      "mcp_tools": ["getStockFinanceData", "getIndustryFinanceData"]
+    },
+    "business_analysis": {
+      "name": "经营分析",
+      "description": "行业地位、业务结构、核心竞争力、经营风险",
+      "dimensions": ["行业地位", "业务结构", "核心竞争力", "经营成长性", "经营风险"],
+      "mcp_tools": ["getCompanyProfile", "getBusinessBreakdown", "getStockFinanceData"]
+    },
+    "industry_analysis": {
+      "name": "行业分析",
+      "description": "行业景气度、格局、政策环境、投资机会、风险",
+      "dimensions": ["行业景气度", "行业格局", "政策与环境", "投资机会", "行业风险"],
+      "mcp_tools": ["getIndustryData", "getPolicyData", "getMacroData"]
+    },
+    "generate-storage-industry-report": {
+      "name": "存储行业研究报告生成",
+      "description": "使用蒸馏分析方法和可追溯证据生成存储行业深度研究报告",
+      "dimensions": ["周期与价格", "供需与资本开支", "技术与新兴需求", "市场空间", "竞争格局", "产业链与国产替代", "政策与宏观驱动"],
+      "mcp_tools": [],
+      "local_tools": ["storage_industry_report"]
+    },
+    "sentiment_analysis": {
+      "name": "舆情分析",
+      "description": "舆情来源、情绪、影响、应对",
+      "dimensions": ["舆情来源分析", "舆情情绪评估", "舆情影响拆解", "舆情应对和市场反馈"],
+      "mcp_tools": ["getSentimentData", "getFfjgrgYbmxData", "getConceptData"]
+    },
+    "technical_analysis": {
+      "name": "技术分析",
+      "description": "趋势、量价、支撑压力、技术指标",
+      "dimensions": ["趋势分析", "量价配合", "支撑与压力位", "技术指标信号"],
+      "mcp_tools": ["getQuoteDyna", "getKlineData", "getMAData", "getTechIndicator"]
+    },
+    "capital_analysis": {
+      "name": "资金分析",
+      "description": "主力/北向/机构资金、量能换手率、筹码集中度",
+      "dimensions": ["主力资金流向", "北向/机构资金", "量能与换手率", "资金趋势与筹码集中度"],
+      "mcp_tools": ["getCapitalFlow", "getNorthboundCapital", "getChipDistribution"]
+    },
+    "dragon_tiger_analysis": {
+      "name": "龙虎榜分析",
+      "description": "席位类型、买卖净额、集中度、上榜原因",
+      "dimensions": ["上榜席位类型", "买卖净额与力度", "席位集中度", "上榜原因"],
+      "mcp_tools": ["getF10LhbGpmxData", "getQuoteDyna", "getCapitalFlow"]
+    },
+    "research_report_analysis": {
+      "name": "研报分析",
+      "description": "机构评级、目标价、核心逻辑、盈利预测、风险提示",
+      "dimensions": ["机构评级与目标价", "核心投资逻辑", "盈利预测", "机构风险提示", "机构共识观点"],
+      "mcp_tools": ["getResearchReport", "getSentimentData", "getQuoteDyna"]
+    },
+    "employee_find": {
+      "name": "以事找人",
+      "description": "根据事件、业务或问题找到对应的负责人，先通过知识库检索获取相关文档，提取工号后查询员工详细信息",
+      "dimensions": ["知识库检索", "工号提取", "员工信息查询"],
+      "mcp_tools": []
+    },
+    "knowledge_qa": {
+      "name": "知识问答",
+      "description": "银行场景通用知识问答，可以进行业务知识、概念、术语解释，或基础信息查询",
+      "dimensions": ["概念解释", "术语定义", "业务说明", "办理流程"],
+      "mcp_tools": ["knowledge_qa"]
+    },
+    "multi_skill_summary": {
+      "name": "多技能综合诊断",
+      "description": "统筹调用所有单维度SKILL，输出综合诊断报告",
+      "dimensions": ["综合诊断"],
+      "mcp_tools": ["all"]
+    },
+    "multi_skill_strategy": {
+      "name": "多技能策略整合",
+      "description": "基于综合诊断结论，输出可落地的操作建议",
+      "dimensions": ["策略整合"],
+      "mcp_tools": ["all"]
+    },
+    "meetingroom_booking": {
+      "name": "会议室预定",
+      "description": "查询用户有权限的会议室、查询空闲会议室、组装apply_room_confirm卡片供前端确认，用户确认后调用apply_room工具提交申请",
+      "dimensions": ["获取查询用户有权限的会议室列表工具","提交会议室预定工具","会议室预定卡片","会议室字典"],
+      "mcp_tools": ["get_permission_meetingroom_list","apply_room","format_meetingroom_card","meetingroom_list"]
+    },
+    "dining_application": {
+      "name": "晚餐申请卡片",
+      "description": "单次调用 prepare_dinner_apply_card 完成地点/日期/审批权限/审批人查询并产出 dinner_apply_confirm 卡片;后续提交由前端在卡片提交按钮上通过独立 HTTP 接口驱动,LLM 不参与提交动作",
+      "dimensions": ["申请预填"],
+      "mcp_tools": [
+        "prepare_dinner_apply_card"
+      ]
+    },
+    "dining_progress_query": {
+      "name": "就餐申请进度查询",
+      "description": "调用 ESF getFoodList 查询当前用户就餐申请记录列表，按 markdown 表格展示申请进度",
+      "dimensions": ["申请记录列表", "进度状态翻译", "分页"],
+      "mcp_tools": ["get_food_list"]
+    },
+    "dining_approval": {
+      "name": "就餐申请审批卡片",
+      "description": "审批人查看待审批就餐申请的前 10 条记录卡片；翻页/同意/拒绝由前端卡片通过独立 HTTP 接口直接驱动，不再走 Agent 自然语言交互",
+      "dimensions": ["待审批列表"],
+      "mcp_tools": [
+        "get_dinner_pending_list"
+      ]
+    },
+    "dining_qrcode": {
+      "name": "就餐二维码展示",
+      "description": "返回当前环境的就餐二维码 H5 地址链接，用户点开后扫码就餐",
+      "dimensions": ["二维码地址查询", "链接渲染"],
+      "mcp_tools": ["get_dining_qrcode_url"]
+    },
+      "document_assistant": {
+      "name": "文档智能助手",
+      "description": "用户提供文档(包括不限于文档、语音、图片)下载链接，或直接粘贴文本，要求改写 / 润色 / 扩写 / 续写、生成报告 / 方案 / 通知 / 邮件 / 宣传文案 / 演讲稿、提炼要点 / 生成摘要 / 整理行动项、生成 QA 对，或基于原文回答具体问题。",
+      "dimensions": [],
+      "mcp_tools": ["document_content_extra","analyze_image"]
+    },
+    "document_checking": {
+     "name": "智能文档内容校对",
+     "description": "文档校对技能，根据用户上传的文档内容，进行校对字词错误、标点错误、逻辑错误等，并返回给前端内容。",
+     "dimensions": ["校对文档内容", "帮我校对下文档","帮我校对下文档"],
+     "mcp_tools": [
+       "get_file_extraction"
+     ]
+    },
+    "schedule_booking": {
+      "name": "日程预约",
+      "description": "预定日程技能，具备从用户输入中提取日程预定相关要素的能力，根据用户的预定意图，应用默认规则补全缺失参数（如时间、地点、标题、参会人等），并通过前端可视化apply_schedule_confirm卡片模式提供给用户进行最终信息确认，最终调用apply_schedule提交日程预约",
+      "dimensions": ["预约日程工具","创建日程卡片"],
+      "mcp_tools": [
+        "apply_schedule",
+        "format_schedulecreate_card"]
+    },
+    "schedule_modify": {
+      "name": "日程查询与修改",
+      "description": "  日程查询修改技能，涵盖日程查询、修改功能。具备从用户输入中提取时间、日程ID等要素的能力。查询时默认处理当天日程；修改时识别目标日程，仅支持修改标题、时间、地点，通过文本确认后直接提交。",
+      "dimensions": ["查询日程工具","修改日程"],
+      "mcp_tools": [
+        "get_schedule_list",
+        "modify_schedule"
+      ]
+    },
+    "schedule_cancel": {
+      "name": "日程取消",
+      "description": "日程取消技能，涵盖日程查询、取消功能。具备从用户输入中提取时间、日程ID等要素的能力。查询时默认处理当天日程；用户确认后通过文本确认后直接提交取消。",
+      "dimensions": ["查询日程工具","取消日程"],
+      "mcp_tools": [
+        "get_schedule_list",
+        "cancel_schedule"
+      ]
+    },
+    "document_format_conversion": {
+      "name": "文档格式转化",
+      "description": "对用户上传的文档进行格式转化",
+      "dimensions": ["文档格式转化"],
+      "mcp_tools": ["document_format_conversion"]
+    },
+    "leave_application": {
+      "name": "请假申请",
+      "description": "当用户询问申请请假、发起请假流程等问题时触发，按 CoT 流程依次调用年假余额查询、请假人岗位信息查询，生成 leave_confirm 卡片供前端确认；用户确认后调用 leave_apply 提交申请",
+      "dimensions": ["假期余额查询", "岗位信息查询", "申请提交"],
+      "mcp_tools": [
+          "submit_leave_form",
+          "build_leave_application_card"
+      ]
+    },
+    "leave_approval": {
+      "name": "请假审批",
+      "description": "当用户询问请假审批、执行批假流程等问题时触发，按 CoT 流程依次调用待审批请假列表，生成 leave_approval 卡片供用户在前端审批。",
+      "dimensions": ["待审批请假列表查询", "审批结果提交"],
+      "mcp_tools": [
+          "build_leave_approval_card"
+      ]
+    },
+    "leave_history": {
+      "name": "请假历史查询",
+      "description": "请假历史查询skill技能。当用户询问请假进度、请假历史等问题时触发,按 CoT 流程调用请假历史列表查询,生成 leave_history 卡片供前端展示。",
+      "dimensions": ["请假历史查询"],
+      "mcp_tools": [
+          "build_leave_history_card"
+      ]
+    },
+    "smart_navigation": {
+      "name": "系统功能导航",
+      "description": "智能导航技能，具备从用户输入中识别需要打开的应用的能力，根据用户指令返回对应应用的移动端和PC端网址。通过前端可视化卡片模式提供给用户进行最终信息确认。Use when: 用户需要打开某个应用、访问某个系统页面时触发。",
+      "dimensions": [
+        "打开",
+        "启动",
+        "进入",
+        "访问",
+        "打开应用",
+        "打开App",
+        "打开系统"
+      ],
+      "mcp_tools": [
+        "app_navigation_tools",
+        "format_smart_navigation_card"
+      ]
+    },
+    "ipmp_demand_query": {
+      "name": "需求进度查询",
+      "description": "查询IPMP系统中的需求书列表或需求统计信息，支持按人员、日期范围、部门、需求书名称、三超标签等条件筛选。使用ipmp_demand_query查询IPMP需求信息",
+      "dimensions": [
+        "需求进度查询",
+        "需求信息查询",
+        "需求统计",
+        "需求概况"
+      ],
+      "mcp_tools": [
+        "ipmp_demand_query"
+      ]
+    },
+    "ocr_image": {
+      "name": "图片文字识别",
+      "description": "使用视觉大模型识别图片中的文字内容，严格原样输出，支持图片URL、Base64编码和文件路径三种输入方式。",
+      "dimensions": ["OCR识别", "文字提取", "图片文字识别"],
+      "mcp_tools": ["ocr_image"]
+    },
+        "todo_create": {
+      "name": "待办任务创建",
+      "description": "  待办创建助手技能，用户输入待办事项后自动解析关键参数（标题、截止时间、执行人、优先级、提醒时间等），\n  生成结构化的待办JSON数据。",
+      "dimensions": [
+        "待办任务创建",
+        "待办任务新建"
+      ],
+      "mcp_tools": [
+        "todo_create",
+        "time_extract_tools"
+      ]
+    },
+    "todo_manage": {
+      "name": "待办任务管理",
+      "description": " 待办管理技能，用户输入待办事项后进行待办事项查询或更新待办状态为已完成",
+      "dimensions": [
+        "待办任务查询",
+        "今日待办任务查询",
+        "待办任务完成"
+      ],
+      "mcp_tools": [
+        "todo_query",
+        "todo_update",
+        "employee_info",
+        "time_extract_tools"
+
+      ]
+    },
+    "todo_summary": {
+      "name": "工作报告生成",
+      "description": "基于个人待办系统生成『日报 / 周报』。仅支持当天/昨天日报、本周/上周周报四种相对周期。**严格触发**：必须含『日报』『周报』『工作报告』或『今天/昨天/本周/上周 + 做了什么/完成了什么』完整短语。**绝对不处理**通用『总结』『帮我总结』『总结这段话』等模糊摘要请求（这些归 document_assistant）。",
+      "dimensions": [
+        "生成日报",
+        "生成周报",
+        "今天的日报",
+        "昨天的日报",
+        "本周的周报"
+      ],
+      "mcp_tools": [
+        "todo_query_for_summary","generate_timestamp_pair_tool"
+      ]
+    },
+    "travel_apply": {
+      "name": "差旅申请",
+      "description": " 发起出差申请技能，用于行政办公智能差旅场景下发起差旅申请、填写出差申请卡片并提交申请，通过前端可视化卡片模式提供给用户进行信息确认，最后由用户确认后提交。\n  Use when: 用户要申请出差、新建出差申请。",
+      "dimensions": [
+        "差旅申请",
+        "申请出差",
+        "我要去XX出差",
+        "出差"
+      ],
+      "mcp_tools": [
+        "query_login_user_info",
+        "query_city_info",
+        "get_lunch_address",
+        "add_travel_apply",
+        "build_travel_card"
+      ]
+    },
+    "travel_apply_query": {
+      "name": "差旅申请进度查询",
+      "description": "查询差旅申请进度技能，用于行政办公智能差旅场景下查看我的出差申请列表、查看已提交差旅申请、分页获取出差记录、查看出差申请状态，通过前端可视化卡片模式提供给用户进行信息确认。\n  Use when: 用户要查询出差申请列表、出差申请进度、出差申请详情等。",
+      "dimensions": [
+        "查询出差申请",
+        "查询出差申请进度",
+        "出差申请进度"
+      ],
+      "mcp_tools": [
+        "query_travel_apply_list",
+        "query_travel_apply_info",
+        "build_travel_card"
+      ]
+    },
+    "travel_pending_approval_query": {
+      "name": "差旅申请查询待审批",
+      "description": "查询差旅待审批列表技能，用于行政办公智能差旅场景下查看我的待审批列表，通过前端可视化卡片模式提供给用户进行信息确认。\n  Use when: 用户要查询可审批的出差申请列表。",
+      "dimensions": [
+        "查询待审批出差申请",
+        "我有哪些出差申请需要审批"
+      ],
+      "mcp_tools": [
+        "query_pending_approvel_list",
+        "build_travel_card"
+      ]
+    },
+    "meeting_minutes": {
+      "name": "会议纪要生成",
+      "description": " 会议纪要生成技能，支持根据用户输入的文字、上传的文件（文档/录音）、或选择的历史会议记录生成结构化会议纪要。支持默认标准模板、行办会模板或用户自定义模板。Use when: 用户需要生成会议纪要、整理会议记录、上传会议文档生成纪要、根据历史会议生成纪要时触发。",
+      "dimensions": ["生成会议纪要","整理会议记录","生成会议记录","上传会议文档","上传会议录音","行办会模板","查看会议记录","查询历史会议","选择会议生成纪要","自定义模板"],
+      "mcp_tools": ["document_content_extra","query_schedule_meetings","query_meeting_list","get_meeting_transcript","get_meeting_minutes_template"]
+    },
+    "good_news_generate":{
+      "name": "喜报生成",
+      "description": "用户上传喜报素材文件，批量生成喜报",
+      "dimensions": [
+        "帮我制作理财销售的喜报",
+        "生成一张银行保险大单喜报。",
+        "我要发一个对公存款破亿的表彰喜报。",
+        "帮我生成喜报",
+        "生成销售喜报",
+        "批量生成喜报"
+      ],
+      "mcp_tools": [
+        "generate_good_news"
+      ]
+    },
+    "meetingroom_modify": {
+      "name": "会议室修改",
+      "description": " 会议室修改技能，包含会议室预定的修改能力。能够从用户输入中提取时间、地点等参数，依据用户权限及会议室空闲情况进行综合校验，协助用户完成预定信息的变更操作。",
+      "dimensions": ["获取查询用户有权限的会议室列表工具", "获取查询当前空闲的可用会议室工具","员工信息查询工具","查询已预定会议室","修改会议室"],
+      "mcp_tools": ["get_permission_meetingroom_list", "get_meetingroom_info_list","employee_info_search","get_meetingroom_info_by_userid","update_room"]
+    },
+    "meetingroom_cancel": {
+      "name": "会议室取消",
+      "description": "会议室取消技能，包含已预定会议室的取消能力。能够从用户输入中提取时间、地点等参数，获取到用户要取消的会议室，协助用户完成预定信息的撤销操作。",
+      "dimensions": ["查询已预定会议室","取消会议室"],
+      "mcp_tools": ["get_meetingroom_info_by_userid","cancel_meetingroom"]
+    },
+    "meetingroom_search": {
+      "name": "会议室查询",
+      "description": "会议室查询技能，包含已预定会议室查询和空闲会议室查询能力。能够从用户输入中提取时间、地点等参数，获取到用户要查询的已预定的会议室信息，以及空闲可用的会议室查询。",
+      "dimensions": ["获取查询用户有权限的会议室列表工具", "获取查询当前空闲的可用会议室工具","员工信息查询工具","查询已预定会议室"],
+      "mcp_tools": ["get_permission_meetingroom_list", "get_meetingroom_info_list","employee_info_search","get_meetingroom_info_by_userid"]
+    },
+    "navigate_ppt": {
+      "name": "导航PPT",
+      "description": "导航PPT技能，当识别到用户有制作PPT的意图时，自动导航到罗盘应用并将用户输入作为参数传递。通过前端可视化卡片模式提供给用户进行最终信息确认。Use when: 用户需要制作PPT、创建演示文稿时触发。",
+      "dimensions": ["制作PPT","做PPT","创建PPT","生成PPT","打开PPT","演示文稿"],
+      "mcp_tools": ["format_navigate_ppt_card"]
+    },
+    "text_to_image": {
+      "name": "文生图",
+      "description": "文生图，帮助用户生成图片的url",
+      "dimensions": ["帮我生成一张图片","生成一张图片"],
+      "mcp_tools": ["text_to_image_tool"]
+    },
+    "translation_text": {
+      "name": "智能翻译",
+      "description": "智能翻译，帮助用户进行翻译文本内容工作，翻译文档，翻译图片内容",
+      "dimensions": ["翻译文本","翻译文档","翻译图片内容"],
+      "mcp_tools": ["translation_text_tool"]
+    },
+    "assign_and_score": {
+    "name": "出题与评分",
+    "description": " 出题和打分技能，用于智能学习场景。支持基于文档生成问答题目，以及对用户答案进行智能评分。",
+    "dimensions": [],
+    "mcp_tools": ["document_content_extra"]
+    },
+    "image_to_image": {
+    "name": "图生图",
+    "description": "图生图技能，具备从用户输入中提取参考图片url和编辑描述的能力，根据用户提供的图片（链接或base64）及语言描述，来生成图片。",
+    "dimensions": ["把这张图片背景更换一下","把这张图片背景更换一下","基于图片生成","编辑图片","参考这张图"],
+    "mcp_tools": ["image_to_image_tool"]
+    },
+    "profile_management": {
+      "name": "用户画像主动更新",
+      "description": "当用户明确表达修改/更新/设置自己的偏好、常用项或画像信息时调用，例如就餐地点、常用代理人、办公地点、写作风格等。",
+      "dimensions": ["LLM 解析自然语言→结构化字段更新", "校验字段合法性（path 存在、enum 范围、类型匹配）", "落 PG intent_user_profile.profile_data"],
+      "mcp_tools": ["update_user_profile"]
+    },
+    "panda_agent_interaction":{
+	    "name": "PandaAgent应用交互",
+	    "description":"检查PandaAgent服务健康、提交PandaAgent任务、查询PandaAgent任务状态、停止PandaAgent任务、PandaAgent上传/下载文件",
+	    "dimensions":["健康检查","提交任务","查询任务状态","上传文件","下载文件","取消任务"],
+	    "mcp_tools":["panda_agent_health_check","panda_agent_submit_task","panda_agent_query_task","panda_agent_upload_file","panda_agent_download_file","panda_agent_cancel_task"]
+    },
+    "panda_agent_operation_analysis": {
+      "name": "运营分析",
+      "description": "运营分析场景技能，用于处理各类运营相关的分析任务。",
+      "dimensions": ["数据分析", "业务洞察", "运营指标解读"],
+      "mcp_tools": []
+    },
+    "panda_agent_intelligent_invoice_management": {
+      "name": "智能发票管理",
+      "description": "智能发票管理场景技能，用于处理各类发票相关的管理任务。",
+      "dimensions": ["发票智能命名", "Excel台账管理"],
+      "mcp_tools": []
+    },
+    "panda_agent_customer_manager_material_archiving": {
+      "name": "客户经理材料归档整理",
+      "description": "客户经理尽调材料归档整理场景技能，用于处理客户经理相关材料的归档和整理任务。",
+      "dimensions": ["材料归档", "材料整理", "客户档案分类"],
+      "mcp_tools": []
+    },
+    "panda_agent_kejin_track_special_report": {
+      "name": "科金赛道专报生成",
+      "description": "科金赛道专报生成场景技能，用于处理科金赛道相关专报的生成任务。",
+      "dimensions": ["专报生成", "专项分析", "赛道报告"],
+      "mcp_tools": []
+    },
+    "panda_agent_puhui_excel": {
+      "name": "浦惠来了excel处理",
+      "description": "浦惠来了excel场景技能，用于处理浦惠来了相关Excel文件的处理任务。",
+      "dimensions": ["Excel处理", "数据整理", "报表生成"],
+      "mcp_tools": []
+    },
+    "panda_agent_customer_rating_expired": {
+      "name": "客户评级到期处理",
+      "description": "客户评级到期场景技能，用于处理客户评级到期相关的管理任务。",
+      "dimensions": ["评级到期提醒", "评级更新", "评级延期"],
+      "mcp_tools": []
+    },
+        "panda_agent_contract_writing_review": {
+      "name": "合同编写与审核",
+      "description": "合同编写与审核场景技能，用于处理合同相关的编写和审核任务。",
+      "dimensions": ["合同编写", "合同审核", "合同条款审查"],
+      "mcp_tools": []
+    },
+    "panda_agent_information_secretary": {
+      "name": "资讯秘书",
+      "description": "资讯秘书场景技能，用于根据用户偏好和部门信息对压缩包中的文章进行打标并生成Excel台账。",
+      "dimensions": ["文章处理", "压缩包分析", "文章打标", "用户推荐", "Excel台账生成"],
+      "mcp_tools": ["panda_agent_upload_file", "panda_agent_health_check"]
+    },
+     "rpa_management": {
+      "name": "RPA 应用管理",
+      "description": "管理用户名下的 RPA 处理过程：查询列表 / 按序号或名称执行 / 查询某区间运行状态。",
+      "dimensions": ["RPA 列表查询", "RPA 执行", "RPA 状态查询"],
+      "mcp_tools": [],
+      "local_tools": ["rpa_tools"]
+    },
+    "conf_image_generation": {
+      "name": "头像生成",
+      "description": "头像生成技能，具备从用户输入中提取参考图片url和编辑描述的能力，根据用户提供的图片（链接或base64）及语言描述，来生成图片。",
+      "dimensions": ["把这头像风格更换一下","把这张头像背景更换一下","基于头像生成","编辑头像","参考这张头像"],
+      "mcp_tools": ["conf_image_generation_tools"]
+    },
+    "conf_agenda_inquiry": {
+      "name": "议程卡片查询",
+      "description": "议程查询技能，根据用户的描述查询活动议程卡片",
+      "dimensions": ["帮我按照用户的描述查询活动议程卡片"],
+      "mcp_tools": ["conf_agenda_inquiry"]
+    }
+  }
+}

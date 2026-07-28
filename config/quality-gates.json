@@ -1,0 +1,13 @@
+{
+  "gate_version": "1.0",
+  "schema_pass_rate": 1.0,
+  "citation_locator_valid_rate": 0.98,
+  "critical_claim_evidence_rate": 0.95,
+  "allow_mock_data_in_production": false,
+  "allow_plaintext_secrets_in_dist": false,
+  "forbidden_skill_terms": [
+    "agents/openai.yaml",
+    "CODEx_HOME"
+  ]
+}
+

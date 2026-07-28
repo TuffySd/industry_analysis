@@ -1,0 +1,75 @@
+# ===================== Agent 配置文件 =====================
+# 定义每个 Agent 及其绑定的 Skill 列表与直接绑定的 MCP 工具
+#
+# 字段说明：
+#   name           - （必填）Agent 唯一名称，在 AgentFactory / AgentPool 中通过此名称路由
+#   description    - （必填）Agent 功能描述，供路由层（如 intent 模块）决策分发
+#   system_prompt  - （可选）Agent 的额外基础系统提示词（会追加在公共基础提示词之后）
+#   skills         - （可选）该 Agent 绑定的 skill 名称列表
+#                    名称须与 skill-config.yml 中 skills[].name 一致
+#                    框架启动时按此列表为该 Agent 组装专属 Toolkit 和注入 SKILL.md 内容
+#   extra_mcp_tools - （可选）超出 skill 所需工具之外，额外直接绑定的 MCP 工具
+#                    适合"不属于任何 skill 但该 Agent 需要用"的工具
+#   model_override  - （可选）覆盖默认 LLM 模型配置（留空则使用 settings.DASHSCOPE_MODEL）
+# =====================================================
+
+agentscope:
+  config:
+    agents:
+
+      # ---- Agent 1：通用聊天助手（默认） ----
+      - name: chat_assistant
+        description: >
+          通用 AI 助手，能够处理日常对话、信息查询、股票行情、估值分析、财务分析、经营分析、
+          行业分析、舆情分析、技术分析、资金分析、龙虎榜分析、研报分析、事件分析等多类任务。
+          作为默认 Agent，当无法明确判断用户意图时兜底使用。
+        system_prompt: |
+          You are a helpful AI assistant. Be friendly and informative.
+        skills:
+          - image_to_image
+          - text_to_image
+          - translation_text
+          - knowledge_qa
+          - financial_report_recognition
+          - meetingroom_booking
+          - dining_application
+          - dining_progress_query
+          - dining_approval
+          - dining_qrcode
+          - travel_apply
+          - travel_apply_query
+          - travel_pending_approval_query
+          - document_assistant
+          - document_checking
+          - schedule_booking
+          - schedule_modify
+          - schedule_cancel
+          - document_format_conversion
+          - smart_navigation
+          - leave_application
+          - leave_approval
+          - leave_history
+          - good_news_generate
+          - meeting_minutes
+          - ipmp_demand_query
+          - groupMsg_search
+          - employee_find
+          - todo_create
+          - todo_manage
+          - todo_summary
+          - meetingroom_modify
+          - meetingroom_cancel
+          - meetingroom_search
+          - navigate_ppt
+          - assign_and_score
+          - ocr_image
+          - org_info_query
+          - profile_management
+          - panda_agent_interaction
+          - panda_agent_normal_task
+          - panda_agent_public_account_summary
+          - rpa_management
+          - conf_image_generation
+          - conf_agenda_inquiry
+          - generate-storage-industry-report
+        extra_mcp_tools: []

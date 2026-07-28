@@ -1,0 +1,5 @@
+service: as-chatbot-demo
+
+provider:
+  name: fiber
+

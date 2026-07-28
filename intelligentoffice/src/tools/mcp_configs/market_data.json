@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "market-cmapi00065924": {
+      "type": "streamableHttp",
+      "description": "提供全球各类金融数据查询，包括全球主要股市、汇市以及期货市场行情等，实时行情查询，即时更新。",
+      "isActive": false,
+      "name": "阿里云百炼_股票实时行情查询",
+      "baseUrl": "https://dashscope.aliyuncs.com/api/v1/mcps/market-cmapi00065924/mcp",
+      "headers": {
+        "Authorization": "Bearer ${DASHSCOPE_API_KEY}"
+      }
+    },
+    "market-cmapi010845": {
+      "type": "streamableHttp",
+      "description": "根据股票代码、日期获取股票历史数据及相关分析，返回日期、开盘价、收盘价、最高价、最低价、成交量、成交额、换手率、涨跌幅等，可绘制相应日线图及走势分析 。",
+      "isActive": false,
+      "name": "阿里云百炼_股票历史行情查询",
+      "baseUrl": "https://dashscope.aliyuncs.com/api/v1/mcps/market-cmapi010845/mcp",
+      "headers": {
+        "Authorization": "Bearer ${DASHSCOPE_API_KEY}"
+      }
+    }
+  }
+}

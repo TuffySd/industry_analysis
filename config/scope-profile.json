@@ -1,0 +1,35 @@
+{
+  "scope_version": "1.0",
+  "core": [
+    "DRAM",
+    "NAND Flash",
+    "NOR Flash"
+  ],
+  "upstream": [
+    "equipment",
+    "materials",
+    "IP",
+    "wafer manufacturing"
+  ],
+  "midstream": [
+    "memory manufacturers",
+    "modules",
+    "controllers",
+    "packaging and testing"
+  ],
+  "downstream": [
+    "smartphones",
+    "PC",
+    "servers and AI",
+    "automotive",
+    "industrial",
+    "consumer electronics"
+  ],
+  "optional_extensions": [
+    "SSD",
+    "HDD",
+    "enterprise storage systems",
+    "storage software"
+  ]
+}
+

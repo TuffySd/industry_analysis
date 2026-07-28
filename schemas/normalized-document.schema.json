@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "normalized-document.schema.json",
+  "title": "Normalized Document",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "document_id",
+    "content_hash",
+    "title",
+    "text",
+    "spans",
+    "parser"
+  ],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "document_id": {"type": "string"},
+    "content_hash": {"type": "string"},
+    "title": {"type": "string"},
+    "text": {"type": "string", "minLength": 1},
+    "spans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["span_id", "text"],
+        "properties": {
+          "span_id": {"type": "string"},
+          "text": {"type": "string"},
+          "page": {"type": ["integer", "null"]},
+          "section_path": {
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "parser": {"type": "string"},
+    "warnings": {
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  },
+  "additionalProperties": false
+}
+

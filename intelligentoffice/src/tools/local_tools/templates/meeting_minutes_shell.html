@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ title }}</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  background: #f5f5f7;
+  color: #1d1d1f;
+  line-height: 1.7;
+  padding: 24px;
+}
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 40px 36px;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.06);
+}
+/* 标题区 */
+.header { margin-bottom: 32px; border-bottom: 1px solid #f0f0f0; padding-bottom: 24px; }
+.header h1 { font-size: 24px; font-weight: 700; color: #1d1d1f; margin-bottom: 12px; }
+.header .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.header .tag {
+  display: inline-block; padding: 3px 10px; border-radius: 12px;
+  font-size: 12px; color: #666; background: #f0f0f2;
+}
+.header .meta { font-size: 13px; color: #86868b; display: flex; flex-wrap: wrap; gap: 16px; }
+.header .meta span::before { margin-right: 4px; }
+
+/* Section 通用 */
+.section { margin-bottom: 28px; border-radius: 16px; padding: 24px; }
+.section:nth-child(6n+1) { background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%); }
+.section:nth-child(6n+2) { background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%); }
+.section:nth-child(6n+3) { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); }
+.section:nth-child(6n+4) { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); }
+.section:nth-child(6n+5) { background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%); }
+.section:nth-child(6n+6) { background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); }
+.section-title {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 16px; font-weight: 600; color: #1d1d1f;
+  margin-bottom: 16px;
+}
+.section-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 8px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff; font-size: 12px; font-weight: 700;
+}
+
+/* 摘要区 */
+.summary-box {
+  background: linear-gradient(135deg, #faf5ff 0%, #f0f4ff 100%);
+  border-radius: 12px; padding: 24px; margin-bottom: 8px;
+}
+.summary-box .sub-title {
+  font-size: 15px; font-weight: 600; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.summary-box ul { list-style: none; padding-left: 4px; }
+.summary-box ul li {
+  position: relative; padding-left: 16px; margin-bottom: 8px; font-size: 14px; color: #374151;
+}
+.summary-box ul li::before {
+  content: ''; position: absolute; left: 0; top: 9px;
+  width: 6px; height: 6px; border-radius: 50%; background: #6366f1;
+}
+
+/* 卡片网格 */
+.cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.cards-grid.cols-1 { grid-template-columns: 1fr; }
+.cards-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.card {
+  background: #fafafa; border: 1px solid #f0f0f2; border-radius: 12px; padding: 20px;
+  transition: box-shadow 0.2s;
+}
+.card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+.card-header {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+}
+.card-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+}
+.card-icon.purple { background: #ede9fe; color: #7c3aed; }
+.card-icon.blue { background: #dbeafe; color: #2563eb; }
+.card-icon.green { background: #d1fae5; color: #059669; }
+.card-icon.orange { background: #ffedd5; color: #ea580c; }
+.card-icon.red { background: #fee2e2; color: #dc2626; }
+.card-icon.pink { background: #fce7f3; color: #db2777; }
+.card-icon.cyan { background: #cffafe; color: #0891b2; }
+.card-icon.yellow { background: #fef9c3; color: #ca8a04; }
+.card-title { font-size: 14px; font-weight: 600; color: #1d1d1f; }
+.card-tag {
+  margin-left: auto; font-size: 11px; padding: 2px 8px;
+  border-radius: 10px; background: #f3f4f6; color: #6b7280;
+}
+.card ul { list-style: none; padding: 0; }
+.card ul li {
+  position: relative; padding-left: 14px; margin-bottom: 6px;
+  font-size: 13px; color: #4b5563; line-height: 1.6;
+}
+.card ul li::before {
+  content: ''; position: absolute; left: 0; top: 8px;
+  width: 5px; height: 5px; border-radius: 50%; background: #d1d5db;
+}
+
+/* 结论区 */
+.conclusion-box {
+  background: #fafafa; border: 1px solid #f0f0f2;
+  border-radius: 12px; padding: 24px;
+}
+.conclusion-box .box-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 600; margin-bottom: 16px;
+}
+.conclusion-box .box-title .check {
+  width: 22px; height: 22px; background: #059669; color: #fff;
+  border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 13px;
+}
+.conclusion-list { list-style: none; padding: 0; counter-reset: conclusion-counter; }
+.conclusion-list li {
+  display: flex; align-items: flex-start; gap: 12px;
+  margin-bottom: 12px; font-size: 14px; color: #374151; line-height: 1.6;
+}
+.conclusion-list li .dot {
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; margin-top: 2px;
+}
+.dot-1 { background: #6366f1; }
+.dot-2 { background: #06b6d4; }
+.dot-3 { background: #f59e0b; }
+.dot-4 { background: #10b981; }
+.dot-5 { background: #ef4444; }
+.dot-6 { background: #8b5cf6; }
+.dot-7 { background: #ec4899; }
+.dot-8 { background: #14b8a6; }
+
+/* 行动项 */
+.action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.action-card {
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+  padding: 18px; position: relative; overflow: hidden;
+}
+.action-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 4px; border-radius: 4px 0 0 4px;
+}
+.action-card:nth-child(6n+1)::before { background: #6366f1; }
+.action-card:nth-child(6n+2)::before { background: #06b6d4; }
+.action-card:nth-child(6n+3)::before { background: #f59e0b; }
+.action-card:nth-child(6n+4)::before { background: #10b981; }
+.action-card:nth-child(6n+5)::before { background: #ef4444; }
+.action-card:nth-child(6n+6)::before { background: #8b5cf6; }
+.action-card .action-title { font-size: 13px; font-weight: 600; color: #1d1d1f; margin-bottom: 8px; padding-left: 8px; }
+.action-card .action-meta { font-size: 12px; color: #86868b; padding-left: 8px; }
+.action-card .action-meta span { display: block; margin-bottom: 2px; }
+
+/* 响应式 */
+@media (max-width: 640px) {
+  .cards-grid, .action-grid { grid-template-columns: 1fr; }
+  .container { padding: 24px 16px; }
+}
+
+/* 加载提示 */
+.loading-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: #f5f5f7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  flex-direction: column;
+  gap: 16px;
+}
+.loading-overlay.hidden { display: none; }
+.loading-spinner {
+  width: 36px; height: 36px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #6366f1;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 14px; color: #86868b; }
+
+/* 图片展示模式 */
+.image-view {
+  display: none;
+  min-height: 100vh;
+  background: #f5f5f7;
+  padding: 24px;
+  text-align: center;
+}
+.image-view img {
+  max-width: 900px;
+  width: 100%;
+  border-radius: 16px;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.06);
+}
+.image-view .save-hint {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #86868b;
+}
+</style>
+</head>
+<body>
+<!-- 加载提示 -->
+<div class="loading-overlay" id="loading">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">正在生成会议纪要图片…</div>
+</div>
+
+<!-- HTML 内容区（用于 html2canvas 截图，截图完成后隐藏） -->
+<div class="container" id="capture-area">
+{{ body_content }}
+</div>
+
+<!-- 图片展示区（截图完成后显示） -->
+<div class="image-view" id="image-view"></div>
+
+<script src="/assets/html2canvas.min.js"></script>
+<script>
+(function() {
+  // 从当前 URL 提取 baseName（兼容 /api/meeting-minutes/view/{base} 和 /uploads/meeting_minutes/{base}.html）
+  var pathParts = window.location.pathname.split('/');
+  var lastPart = pathParts[pathParts.length - 1];
+  var baseName = lastPart.replace(/\.html$/, '');
+
+  // 页面加载完成后自动截图并保存到项目指定目录
+  window.addEventListener('load', function() {
+    var area = document.getElementById('capture-area');
+    var loading = document.getElementById('loading');
+    var imageView = document.getElementById('image-view');
+
+    setTimeout(function() {
+      html2canvas(area, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#f5f5f7'
+      }).then(function(canvas) {
+        var dataUrl = canvas.toDataURL('image/png');
+        var base64Data = dataUrl.split(',')[1];
+
+        // 将 PNG 存入项目指定目录（uploads/meeting_minutes/）
+        fetch('/api/meeting-minutes/save-screenshot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_data: base64Data,
+            filename: baseName
+          })
+        }).then(function(resp) {
+          return resp.json();
+        }).then(function() {
+          // 保存成功：内联展示图片，不跳转
+          showImage(dataUrl);
+        }).catch(function() {
+          // 网络错误：降级内联展示
+          showImage(dataUrl);
+        });
+
+      }).catch(function(err) {
+        console.error('截图失败:', err);
+        loading.classList.add('hidden');
+      });
+    }, 300);
+  });
+
+  function showImage(dataUrl) {
+    var area = document.getElementById('capture-area');
+    var loading = document.getElementById('loading');
+    var imageView = document.getElementById('image-view');
+    area.style.display = 'none';
+    loading.classList.add('hidden');
+    imageView.style.display = 'block';
+    imageView.innerHTML =
+      '<img src="' + dataUrl + '" alt="' + document.title + '">' +
+      '<div class="save-hint">💡 右键图片可保存到本地</div>';
+  }
+})();
+</script>
+</body>
+</html>

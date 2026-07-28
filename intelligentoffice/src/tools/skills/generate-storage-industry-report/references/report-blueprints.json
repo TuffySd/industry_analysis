@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.0",
+  "clarification_prompt": "当用户只要求生成存储行业报告但未说明研究方向时，必须先请用户选择主题；主题确定前不得取数或撰写正文。",
+  "themes": [
+    {
+      "theme_id": "cycle-investment",
+      "name": "周期供需与投资价值",
+      "description": "复盘存储周期，判断价格、库存和供需拐点，映射盈利弹性、产业链受益环节与投资风险。",
+      "aliases": ["周期", "供需", "价格", "库存", "资本开支", "投资价值", "周期反转"],
+      "use_when": ["用户关注当前行业处于什么周期阶段", "用户关注价格趋势、库存去化、资本开支或投资机会"],
+      "source_document_ids": ["doc-fcfdb448ff919c36", "doc-7271f37e8ded8883", "doc-c95851cf4627af6a", "doc-4b00d0bc2502ef6b", "doc-e57634fe93b37bf3"],
+      "default_title": "存储行业周期、供需与投资价值深度报告",
+      "target_readers": ["行业研究人员", "投资决策人员", "产业经营管理人员"],
+      "decision_questions": ["当前处于周期的哪个阶段，拐点证据是否充分？", "供给纪律、库存和需求结构将如何影响价格与盈利？", "周期上行中哪些产品、公司和产业链环节弹性最大？", "哪些领先指标会使当前判断失效？"],
+      "required_capabilities": ["market_data.snapshot", "market_data.series", "company_filings.search", "industry_news.search", "calculation.evaluate"],
+      "optional_capabilities": [],
+      "outline": [
+        {
+          "chapter_id": "cycle-01",
+          "title": "研究结论、范围与周期判断框架",
+          "objective": "建立产品、地域、时点和周期指标口径，并给出可被后文验证的核心结论。",
+          "required_dimensions": ["dim-cycle-price"],
+          "questions": ["本报告覆盖哪些存储产品和产业环节？", "用哪些领先、同步和滞后指标识别周期？"],
+          "evidence_requirements": ["产品分类和指标口径", "价格、库存、资本开支和需求指标的数据截止日"],
+          "analysis_methods": ["建立库存—价格—供给纪律—盈利的周期传导框架", "区分事实、计算、假设和判断"],
+          "required_outputs": ["执行摘要", "研究范围表", "周期判断指标框架表"],
+          "writing_requirements": ["摘要中的每个结论必须能在后文章节找到证据", "不得在本章提前堆砌未解释数字"]
+        },
+        {
+          "chapter_id": "cycle-02",
+          "title": "行业基础、产品结构与历史周期复盘",
+          "objective": "解释存储行业强周期属性，并用历史阶段建立本轮比较基准。",
+          "required_dimensions": ["dim-cycle-price", "dim-market-size"],
+          "questions": ["DRAM、NAND、HBM和企业级SSD的商业模式有何差异？", "历史周期由哪些供需错配触发，价格和盈利如何传导？"],
+          "evidence_requirements": ["产品结构与市场规模", "至少一个历史周期比较框架", "现货价与合约价的口径差异"],
+          "analysis_methods": ["按底部—复苏—繁荣—下行阶段复盘", "比较周期持续时间、价格幅度和供给响应"],
+          "required_outputs": ["产品与应用结构表", "历史周期阶段对照表", "本轮周期的相同点与差异点"],
+          "writing_requirements": ["不能只描述本轮数据，必须提供历史比较逻辑", "明确哪些判断是类比而非因果"]
+        },
+        {
+          "chapter_id": "cycle-03",
+          "title": "供给端：产能、资本开支、制程迁移与库存",
+          "objective": "判断供给增长速度和原厂纪律是否足以支撑价格趋势。",
+          "required_dimensions": ["dim-supply-demand", "dim-competition"],
+          "questions": ["资本开支投向扩产还是技术升级？", "制程迁移、良率和产品切换如何影响有效供给？", "原厂与渠道库存是否同步健康化？"],
+          "evidence_requirements": ["主要厂商资本开支与供给表态", "库存时间序列", "产能向HBM等高端产品迁移的证据"],
+          "analysis_methods": ["拆分名义产能、有效位元供给和产品结构", "用厂商披露交叉验证库存与扩产判断"],
+          "required_outputs": ["供给驱动因素表", "库存变化表", "三大原厂策略对比表", "供给趋势判断"],
+          "writing_requirements": ["不得把资本开支增长直接等同于常规产能增长", "说明供给判断的时间滞后"]
+        },
+        {
+          "chapter_id": "cycle-04",
+          "title": "需求端：AI、数据中心、消费电子与需求结构",
+          "objective": "区分周期性补库和可持续结构性需求，量化主要需求引擎。",
+          "required_dimensions": ["dim-supply-demand", "dim-tech-ai"],
+          "questions": ["AI服务器对HBM、DRAM和企业级SSD的增量有多大？", "消费电子复苏是否足以支撑广谱需求？", "训练和推理负载的存储需求有何不同？"],
+          "evidence_requirements": ["AI/HBM和企业级SSD需求指标", "不同下游需求方向", "至少一项可复现的需求增量计算"],
+          "analysis_methods": ["按下游场景拆分需求", "区分渗透率、单机容量和出货量驱动", "设置基准与压力情景"],
+          "required_outputs": ["需求结构表", "结构性与周期性需求对比", "需求测算及假设"],
+          "writing_requirements": ["所有增速必须说明基期", "不得用单条行业新闻替代需求测算"]
+        },
+        {
+          "chapter_id": "cycle-05",
+          "title": "价格、盈利传导与周期位置综合判断",
+          "objective": "把供需、库存和价格证据合并为周期判断，并解释向盈利的传导。",
+          "required_dimensions": ["dim-cycle-price", "dim-supply-demand"],
+          "questions": ["DRAM与NAND价格是否形成持续共振？", "价格改善通过何种时滞传导至收入和毛利率？", "当前更接近复苏早期还是景气中段？"],
+          "evidence_requirements": ["DRAM和NAND价格时间序列", "底部至当前的确定性计算", "产品结构和盈利方向证据"],
+          "analysis_methods": ["计算底部反弹、环比和库存降幅", "建立供需—价格—盈利证据矩阵", "列出反方证据"],
+          "required_outputs": ["价格趋势表", "周期信号矩阵", "周期位置与置信度", "盈利传导路径"],
+          "writing_requirements": ["同一指标在摘要、正文和结论中必须一致", "结论必须包含失效条件"]
+        },
+        {
+          "chapter_id": "cycle-06",
+          "title": "竞争格局、产业链受益顺序与投资映射",
+          "objective": "将行业判断映射到原厂、封测、设备材料、控制器和模组环节。",
+          "required_dimensions": ["dim-competition", "dim-chain-domestic"],
+          "questions": ["寡头格局如何影响价格纪律？", "HBM和企业级SSD价值量向哪些环节迁移？", "国产厂商在哪些环节具备替代窗口？"],
+          "evidence_requirements": ["市场集中度", "厂商产品与战略差异", "产业链环节受益条件"],
+          "analysis_methods": ["按量、价、份额和盈利弹性比较", "建立受益环节—催化剂—验证指标映射"],
+          "required_outputs": ["竞争格局表", "产业链受益矩阵", "投资方向及跟踪指标"],
+          "writing_requirements": ["不使用无定义星级评分", "关注方向必须附带验证指标和风险"]
+        },
+        {
+          "chapter_id": "cycle-07",
+          "title": "情景展望、风险提示与数据来源",
+          "objective": "给出基准、乐观和压力情景，明确结论边界和后续跟踪机制。",
+          "required_dimensions": ["dim-cycle-price", "dim-supply-demand"],
+          "questions": ["哪些变量最可能改变供需与价格路径？", "未来两个至六个季度应跟踪哪些指标？"],
+          "evidence_requirements": ["情景参数", "风险触发条件", "正文关键数据的来源与口径"],
+          "analysis_methods": ["情景推演", "敏感性和反证检查", "跨章节一致性审计"],
+          "required_outputs": ["三情景表", "风险与触发指标", "数据来源与口径", "最终结论"],
+          "writing_requirements": ["风险必须与正文判断一一对应", "来源说明应能定位到数据类型、日期和发布方"]
+        }
+      ],
+      "narrative_flow": ["先建立周期框架和历史基准", "分别分析供给和需求", "用库存与价格交叉验证周期位置", "将行业判断传导到盈利和产业链", "通过情景和反证限定结论"],
+      "quality_gates": {"reference_length_stats": {"source_count": 5, "min_chars": 18770, "median_chars": 35126, "max_chars": 48000, "min_pages": 27, "median_pages": 44, "max_pages": 82}, "target_length_chars": "21000—30000字（中文有效正文）", "target_length_min_chars": 21000, "target_length_max_chars": 30000, "target_length_basis": "按本主题5份来源报告正文字符数中位数35126字的60%—85%折算，并以每个一级章节至少2500字校正下限；目录、来源表和风险章节计入正文，工具调用过程与内部推理不计入。", "minimum_chapters": 7, "minimum_quantitative_exhibits": 6, "minimum_tables": 5, "minimum_source_items": 8, "required_final_sections": ["情景展望", "风险提示", "数据来源与口径"]}
+    },
+    {
+      "theme_id": "ai-hbm-growth",
+      "name": "AI/HBM技术演进与成长空间",
+      "description": "围绕AI算力的内存墙、HBM技术路线、需求量化、竞争格局和产业链价值迁移展开成长研究。",
+      "aliases": ["AI", "人工智能", "HBM", "高带宽内存", "内存墙", "先进封装", "技术成长"],
+      "use_when": ["用户关注AI对存储需求的驱动", "用户关注HBM技术、市场空间或竞争格局"],
+      "source_document_ids": ["doc-e57634fe93b37bf3", "doc-fcfdb448ff919c36", "doc-4b00d0bc2502ef6b", "doc-7271f37e8ded8883", "doc-6d4d2263bdf2f01b"],
+      "default_title": "AI驱动下的HBM技术演进与存储成长空间深度报告",
+      "target_readers": ["科技行业研究人员", "投资决策人员", "产品与战略人员"],
+      "decision_questions": ["AI为何改变存储的容量、带宽和价值量？", "HBM技术与产能瓶颈在哪里？", "市场空间由哪些参数驱动？", "哪些厂商和产业链环节具备持续竞争优势？"],
+      "required_capabilities": ["market_data.snapshot", "market_data.series", "industry_news.search", "company_filings.search", "calculation.evaluate"],
+      "optional_capabilities": [],
+      "outline": [
+        {"chapter_id": "ai-01", "title": "核心结论、研究边界与AI存储问题框架", "objective": "界定训练、推理、服务器和存储产品范围。", "required_dimensions": ["dim-tech-ai"], "questions": ["AI工作负载带来哪些存储瓶颈？", "报告需要回答哪些产业与投资问题？"], "evidence_requirements": ["AI服务器和存储产品口径", "数据截止日"], "analysis_methods": ["建立算力—带宽—容量—功耗—成本问题树"], "required_outputs": ["目录", "执行摘要", "研究框架图示"], "writing_requirements": ["结论必须由后文技术和市场测算共同支持"]},
+        {"chapter_id": "ai-02", "title": "AI计算架构、内存墙与存储价值量提升", "objective": "解释AI负载为何提高HBM、DRAM和企业级SSD需求。", "required_dimensions": ["dim-tech-ai"], "questions": ["训练和推理对带宽、容量、延迟的要求有何差异？", "单机价值量提升来自哪些参数？"], "evidence_requirements": ["容量或需求指数", "应用场景证据"], "analysis_methods": ["按单机容量、出货量和渗透率拆解", "比较传统服务器与AI服务器"], "required_outputs": ["需求参数表", "价值量传导链"], "writing_requirements": ["技术概念必须转化为可量化的商业影响"]},
+        {"chapter_id": "ai-03", "title": "HBM产品代际、制造流程与技术瓶颈", "objective": "梳理HBM代际、堆叠、接口、良率和先进封装路线。", "required_dimensions": ["dim-tech-ai"], "questions": ["HBM各代际的核心升级是什么？", "TSV、堆叠、封装和良率构成哪些瓶颈？"], "evidence_requirements": ["技术路线事件", "厂商先进制程和产能投入"], "analysis_methods": ["技术路线图", "瓶颈—产能—价值量映射"], "required_outputs": ["HBM技术路线表", "关键瓶颈与受益环节表"], "writing_requirements": ["区分确定的量产节点和前瞻判断"]},
+        {"chapter_id": "ai-04", "title": "市场空间与需求情景测算", "objective": "用可复现参数测算HBM及相关存储需求。", "required_dimensions": ["dim-market-size", "dim-tech-ai"], "questions": ["市场空间由哪些量、价和渗透率参数决定？", "基准、乐观和压力情景分别如何？"], "evidence_requirements": ["市场规模快照与序列", "至少两个确定性计算", "参数来源和基期"], "analysis_methods": ["自上而下市场规模与自下而上单机需求交叉验证", "情景敏感性分析"], "required_outputs": ["市场规模测算表", "核心参数表", "三情景结果"], "writing_requirements": ["不得只引用单一市场规模数字而缺少计算逻辑"]},
+        {"chapter_id": "ai-05", "title": "供给、竞争格局与厂商战略", "objective": "比较主要厂商的技术、产能、客户和资本开支位置。", "required_dimensions": ["dim-competition", "dim-supply-demand"], "questions": ["谁在HBM上具备先发优势？", "产能扩张受哪些设备、封装和良率约束？"], "evidence_requirements": ["三大原厂披露", "市场集中度", "产能配置行业动态"], "analysis_methods": ["多维竞争矩阵", "供给瓶颈和份额变化推演"], "required_outputs": ["厂商竞争矩阵", "供给约束表", "份额变化判断"], "writing_requirements": ["不得把技术表态直接写成已实现份额"]},
+        {"chapter_id": "ai-06", "title": "产业链价值迁移、国产机会与投资启示", "objective": "识别HBM增长对设备、材料、封测、控制器和模组的价值分配。", "required_dimensions": ["dim-chain-domestic", "dim-competition"], "questions": ["价值量增量集中在哪些环节？", "国内厂商可从哪些非对称环节切入？"], "evidence_requirements": ["产业链环节与技术瓶颈的对应关系", "国产替代条件"], "analysis_methods": ["价值池拆解", "瓶颈环节—竞争壁垒—验证指标映射"], "required_outputs": ["产业链价值池表", "受益环节与验证指标", "投资启示"], "writing_requirements": ["投资启示必须区分产业受益和公司兑现"]},
+        {"chapter_id": "ai-07", "title": "路线风险、情景展望与数据来源", "objective": "审计技术、需求、供给和估值假设。", "required_dimensions": ["dim-tech-ai", "dim-market-size"], "questions": ["哪些技术替代、需求或供给变量可能改变结论？"], "evidence_requirements": ["风险触发条件", "数据与参数来源"], "analysis_methods": ["反证分析", "情景审计"], "required_outputs": ["风险矩阵", "数据来源与口径", "最终结论"], "writing_requirements": ["区分技术风险、商业化风险和周期风险"]}
+      ],
+      "narrative_flow": ["从AI计算瓶颈解释需求", "由技术路线识别供给约束", "通过市场测算量化成长", "比较厂商和产业链价值分配", "用情景和风险限定成长判断"],
+      "quality_gates": {"reference_length_stats": {"source_count": 5, "min_chars": 18770, "median_chars": 35126, "max_chars": 57721, "min_pages": 27, "median_pages": 53, "max_pages": 82}, "target_length_chars": "21000—30000字（中文有效正文）", "target_length_min_chars": 21000, "target_length_max_chars": 30000, "target_length_basis": "按本主题5份来源报告正文字符数中位数35126字的60%—85%折算，并以每个一级章节至少2500字校正下限；目录、来源表和风险章节计入正文，工具调用过程与内部推理不计入。", "minimum_chapters": 7, "minimum_quantitative_exhibits": 6, "minimum_tables": 5, "minimum_source_items": 8, "required_final_sections": ["情景展望", "风险提示", "数据来源与口径"]}
+    },
+    {
+      "theme_id": "domestic-chain",
+      "name": "国产替代与产业链机会",
+      "description": "梳理全球与中国存储产业链，评估DRAM、NAND、控制器、模组、设备材料和封测环节的替代路径。",
+      "aliases": ["国产替代", "国产化", "中国存储", "产业链", "自主可控", "国内厂商"],
+      "use_when": ["用户关注中国存储产业链", "用户关注国产厂商、替代空间或政策机会"],
+      "source_document_ids": ["doc-fcfdb448ff919c36", "doc-7271f37e8ded8883", "doc-c95851cf4627af6a", "doc-ea7bfa8e449ca96d"],
+      "default_title": "中国存储产业链国产替代路径与投资机会深度报告",
+      "target_readers": ["产业研究人员", "投资决策人员", "产业战略与政策人员"],
+      "decision_questions": ["全球存储产业链的关键控制点在哪里？", "国内各环节处于导入、放量还是平台化阶段？", "替代空间需要哪些技术、客户和产能条件兑现？", "地缘、周期和技术迭代会带来哪些风险？"],
+      "required_capabilities": ["market_data.snapshot", "market_data.series", "industry_news.search", "company_filings.search", "calculation.evaluate"],
+      "optional_capabilities": [],
+      "outline": [
+        {"chapter_id": "domestic-01", "title": "核心结论、研究边界与国产替代评价框架", "objective": "定义产业链范围和替代阶段评价标准。", "required_dimensions": ["dim-chain-domestic"], "questions": ["国产替代应按哪些环节和成熟阶段评价？"], "evidence_requirements": ["产业链范围", "数据截止日和地域口径"], "analysis_methods": ["建立技术—产能—客户—生态—盈利五维评价框架"], "required_outputs": ["目录", "执行摘要", "替代成熟度框架"], "writing_requirements": ["避免把政策支持等同于商业兑现"]},
+        {"chapter_id": "domestic-02", "title": "全球市场、产品结构与产业链价值分布", "objective": "建立国产替代的全球市场和竞争基准。", "required_dimensions": ["dim-market-size", "dim-competition"], "questions": ["DRAM、NAND、HBM及企业级SSD的市场和竞争结构如何？", "利润和壁垒集中在哪些环节？"], "evidence_requirements": ["市场规模和集中度", "产品与产业链结构"], "analysis_methods": ["市场规模—份额—价值量拆解"], "required_outputs": ["全球市场结构表", "产业链与价值分布表"], "writing_requirements": ["所有份额必须说明产品和时点"]},
+        {"chapter_id": "domestic-03", "title": "国内原厂、设计、控制器与模组进展", "objective": "评估国内核心产品环节的技术、产能、客户和产品组合。", "required_dimensions": ["dim-chain-domestic", "dim-tech-ai"], "questions": ["国内DRAM和NAND原厂处于何种技术与量产阶段？", "控制器、模组和企业级产品的客户验证进展如何？"], "evidence_requirements": ["国内厂商产品和量产信息", "应用和客户验证信号"], "analysis_methods": ["按环节建立能力与成熟度矩阵"], "required_outputs": ["国内厂商能力矩阵", "产品与应用映射", "关键差距"], "writing_requirements": ["无法由工具验证的公司细节必须列为信息缺口"]},
+        {"chapter_id": "domestic-04", "title": "设备、材料、封测与先进封装机会", "objective": "识别产能扩张和技术升级向上游环节的传导。", "required_dimensions": ["dim-chain-domestic", "dim-tech-ai"], "questions": ["制程升级需要哪些设备材料？", "HBM和高层数NAND对封测提出哪些新要求？"], "evidence_requirements": ["资本开支方向", "技术路线和瓶颈"], "analysis_methods": ["工艺步骤—设备材料—国产能力映射"], "required_outputs": ["上游环节机会表", "技术壁垒与验证周期"], "writing_requirements": ["区分行业需求增长与国产份额提升"]},
+        {"chapter_id": "domestic-05", "title": "需求、政策、生态与替代节奏测算", "objective": "分析替代的需求拉力、政策环境和生态约束。", "required_dimensions": ["dim-policy-macro", "dim-supply-demand", "dim-market-size"], "questions": ["哪些应用最适合率先替代？", "替代率提升需要哪些生态和认证条件？"], "evidence_requirements": ["下游需求方向", "市场规模或可替代空间参数", "政策与供应链驱动"], "analysis_methods": ["总市场—可服务市场—可获取市场分层", "基准与压力情景测算"], "required_outputs": ["替代空间测算", "应用优先级表", "阶段性路线图"], "writing_requirements": ["测算必须说明价格、渗透率和时间假设"]},
+        {"chapter_id": "domestic-06", "title": "竞争比较、受益环节与跟踪指标", "objective": "形成可验证的产业链机会排序。", "required_dimensions": ["dim-chain-domestic", "dim-competition"], "questions": ["哪些环节的替代确定性和盈利弹性更高？", "应跟踪哪些量产、客户和财务指标？"], "evidence_requirements": ["环节竞争格局", "兑现条件和催化剂"], "analysis_methods": ["确定性—空间—壁垒—周期四象限", "催化剂与验证指标映射"], "required_outputs": ["受益环节矩阵", "跟踪指标清单", "投资启示"], "writing_requirements": ["不使用装饰性评分，排序必须解释依据"]},
+        {"chapter_id": "domestic-07", "title": "风险、情景与数据来源", "objective": "明确替代路径的技术、周期、政策和客户风险。", "required_dimensions": ["dim-chain-domestic", "dim-policy-macro"], "questions": ["哪些变量会推迟或加速国产替代？"], "evidence_requirements": ["风险触发条件", "数据来源和信息缺口"], "analysis_methods": ["反证和情景推演"], "required_outputs": ["风险矩阵", "三情景表", "数据来源与口径"], "writing_requirements": ["风险必须对应前文章节的关键假设"]}
+      ],
+      "narrative_flow": ["先建立全球产业链基准", "再评估国内各环节能力", "结合需求政策和生态测算替代节奏", "形成受益环节与跟踪指标", "最后用风险情景限定结论"],
+      "quality_gates": {"reference_length_stats": {"source_count": 4, "min_chars": 28252, "median_chars": 35305, "max_chars": 48000, "min_pages": 27, "median_pages": 40, "max_pages": 82}, "target_length_chars": "21000—30000字（中文有效正文）", "target_length_min_chars": 21000, "target_length_max_chars": 30000, "target_length_basis": "按本主题4份来源报告正文字符数中位数35305字的60%—85%折算，并以每个一级章节至少2500字校正下限；目录、来源表和风险章节计入正文，工具调用过程与内部推理不计入。", "minimum_chapters": 7, "minimum_quantitative_exhibits": 5, "minimum_tables": 6, "minimum_source_items": 8, "required_final_sections": ["情景展望", "风险提示", "数据来源与口径"]}
+    },
+    {
+      "theme_id": "storage-technology-outlook",
+      "name": "数据存储技术与2030趋势",
+      "description": "从数据增长和行业场景出发，研究存储介质、架构、软件定义存储、安全、绿色和产业生态的中长期演进。",
+      "aliases": ["数据存储", "2030", "技术趋势", "软件定义存储", "存储架构", "存储场景", "白皮书"],
+      "use_when": ["用户关注中长期数据存储技术趋势", "用户关注软件定义存储、行业场景或产业白皮书"],
+      "source_document_ids": ["doc-6d4d2263bdf2f01b", "doc-444020486520702d", "doc-ea7bfa8e449ca96d"],
+      "default_title": "数据存储技术演进、行业场景与2030趋势白皮书",
+      "target_readers": ["技术战略人员", "产业规划人员", "数字基础设施建设者"],
+      "decision_questions": ["未来数据规模和应用场景将提出哪些存储要求？", "介质、架构、软件定义、安全和绿色技术如何演进？", "产业生态需要哪些协同创新？", "技术愿景如何转化为阶段性路线图？"],
+      "required_capabilities": ["industry_news.search", "market_data.snapshot", "market_data.series", "calculation.evaluate"],
+      "optional_capabilities": ["company_filings.search"],
+      "outline": [
+        {"chapter_id": "outlook-01", "title": "摘要、研究范围与2030分析框架", "objective": "界定数据存储与半导体存储边界，建立场景—需求—技术—生态框架。", "required_dimensions": ["dim-tech-ai", "dim-policy-macro"], "questions": ["2030趋势研究覆盖哪些场景、产品和技术层？"], "evidence_requirements": ["范围与术语", "趋势数据截止日"], "analysis_methods": ["场景驱动的技术路线分析"], "required_outputs": ["目录", "执行摘要", "分析框架"], "writing_requirements": ["明确区分当前事实、趋势外推和愿景假设"]},
+        {"chapter_id": "outlook-02", "title": "数据增长、AI与行业场景演变", "objective": "识别未来数据产生、流动、保存和使用方式的变化。", "required_dimensions": ["dim-market-size", "dim-tech-ai"], "questions": ["哪些行业场景驱动数据量和性能需求？", "边缘、云和AI负载有何差异？"], "evidence_requirements": ["数据或需求规模序列", "典型行业场景"], "analysis_methods": ["按场景拆分容量、带宽、时延、可靠性需求"], "required_outputs": ["场景需求矩阵", "趋势指标表"], "writing_requirements": ["场景描述必须落到具体技术需求"]},
+        {"chapter_id": "outlook-03", "title": "存储介质与硬件技术路线", "objective": "分析DRAM、NAND、HBM及新介质的演进方向。", "required_dimensions": ["dim-tech-ai"], "questions": ["容量、带宽、功耗和可靠性如何权衡？", "技术瓶颈和代际节点是什么？"], "evidence_requirements": ["技术路线动态", "市场与产品指标"], "analysis_methods": ["技术参数比较", "成熟度和替代关系分析"], "required_outputs": ["介质技术路线表", "技术成熟度矩阵"], "writing_requirements": ["不得把概念验证写成确定量产"]},
+        {"chapter_id": "outlook-04", "title": "存储架构、软件定义与云边协同", "objective": "分析资源池化、软件定义、分布式和云边协同架构。", "required_dimensions": ["dim-tech-ai", "dim-competition"], "questions": ["软件定义存储创造什么价值？", "架构演进如何影响性能、成本和生态？"], "evidence_requirements": ["软件定义存储应用场景", "架构趋势信息"], "analysis_methods": ["传统与软件定义架构比较", "价值—约束—适用场景分析"], "required_outputs": ["架构比较表", "应用场景案例框架"], "writing_requirements": ["同时讨论优势、部署条件和局限"]},
+        {"chapter_id": "outlook-05", "title": "数据安全、绿色低碳与韧性", "objective": "研究安全、能效、可靠性和供应链韧性要求。", "required_dimensions": ["dim-policy-macro", "dim-tech-ai"], "questions": ["未来存储基础设施面临哪些安全与能耗约束？"], "evidence_requirements": ["安全、能效或政策趋势", "应用要求"], "analysis_methods": ["风险场景和全生命周期成本分析"], "required_outputs": ["安全与韧性矩阵", "绿色技术方向"], "writing_requirements": ["避免只有倡议，没有约束和实施路径"]},
+        {"chapter_id": "outlook-06", "title": "产业生态、竞争格局与协同创新", "objective": "识别产业角色、标准、生态和协同创新需求。", "required_dimensions": ["dim-competition", "dim-chain-domestic", "dim-policy-macro"], "questions": ["介质、设备、系统、软件和应用如何协同？", "中国生态在哪些环节具备机会？"], "evidence_requirements": ["产业链结构", "竞争与生态趋势"], "analysis_methods": ["生态角色与价值交换分析", "标准和平台效应分析"], "required_outputs": ["生态角色图表", "协同创新清单"], "writing_requirements": ["建议必须明确责任主体和阶段目标"]},
+        {"chapter_id": "outlook-07", "title": "2030路线图、关键里程碑与风险", "objective": "把趋势判断转化为短中长期技术和产业路线图。", "required_dimensions": ["dim-tech-ai", "dim-policy-macro"], "questions": ["未来三阶段的关键里程碑是什么？", "哪些不确定性会改变路线？"], "evidence_requirements": ["趋势证据", "关键假设与风险", "数据来源"], "analysis_methods": ["阶段路线图", "情景与反证分析"], "required_outputs": ["近期—中期—远期路线图", "风险矩阵", "数据来源与口径"], "writing_requirements": ["愿景结论必须标明假设，不冒充当前事实"]}
+      ],
+      "narrative_flow": ["由数据和场景变化提出需求", "分别分析介质和架构路线", "加入安全绿色和韧性约束", "映射产业生态与协同创新", "形成2030阶段路线图"],
+      "quality_gates": {"reference_length_stats": {"source_count": 3, "min_chars": 31603, "median_chars": 37473, "max_chars": 57721, "min_pages": 36, "median_pages": 55, "max_pages": 58}, "target_length_chars": "22000—32000字（中文有效正文）", "target_length_min_chars": 22000, "target_length_max_chars": 32000, "target_length_basis": "按本主题3份来源报告正文字符数中位数37473字的60%—85%折算，并以每个一级章节至少2500字校正下限；目录、来源表和风险章节计入正文，工具调用过程与内部推理不计入。", "minimum_chapters": 7, "minimum_quantitative_exhibits": 4, "minimum_tables": 5, "minimum_source_items": 7, "required_final_sections": ["2030路线图", "风险提示", "数据来源与口径"]}
+    },
+    {
+      "theme_id": "industry-landscape",
+      "name": "行业全景与竞争格局",
+      "description": "形成覆盖产品分类、市场规模、技术、供需、下游应用、竞争格局、中国市场和趋势判断的综合行业报告。",
+      "aliases": ["全景", "综合", "行业概览", "市场研究", "竞争格局", "全面分析", "全面研究"],
+      "use_when": ["用户明确需要综合或全景报告", "用户希望同时了解市场、技术、供需、竞争和产业链"],
+      "source_document_ids": ["doc-ea7bfa8e449ca96d", "doc-7271f37e8ded8883", "doc-e57634fe93b37bf3", "doc-fcfdb448ff919c36", "doc-444020486520702d"],
+      "default_title": "全球存储行业全景、竞争格局与发展趋势深度报告",
+      "target_readers": ["行业研究人员", "企业战略人员", "投资与经营决策人员"],
+      "decision_questions": ["存储行业的范围、产品结构和市场空间如何？", "供需周期与技术演进如何共同塑造行业？", "主要厂商和产业链如何竞争？", "中国市场和未来趋势有哪些机会与风险？"],
+      "required_capabilities": ["market_data.snapshot", "market_data.series", "industry_news.search", "company_filings.search", "calculation.evaluate"],
+      "optional_capabilities": [],
+      "outline": [
+        {"chapter_id": "landscape-01", "title": "执行摘要、目录与研究方法", "objective": "给出综合报告的核心判断、边界和方法。", "required_dimensions": ["dim-market-size"], "questions": ["报告覆盖哪些产品、地域和时间？"], "evidence_requirements": ["范围、口径和数据截止日"], "analysis_methods": ["建立市场—技术—供需—竞争—产业链问题树"], "required_outputs": ["目录", "执行摘要", "研究范围与方法表"], "writing_requirements": ["摘要必须覆盖市场、周期、技术、竞争和风险"]},
+        {"chapter_id": "landscape-02", "title": "行业定义、产品分类与市场规模", "objective": "建立DRAM、NAND、HBM、SSD和数据存储的分类与规模基础。", "required_dimensions": ["dim-market-size"], "questions": ["产品如何分类并服务不同应用？", "市场规模和结构如何变化？"], "evidence_requirements": ["产品定义", "市场规模和结构指标"], "analysis_methods": ["产品—技术—应用映射", "规模和结构比较"], "required_outputs": ["产品分类表", "市场规模与结构表"], "writing_requirements": ["防止混淆芯片、模组、系统和软件市场口径"]},
+        {"chapter_id": "landscape-03", "title": "供需周期、价格与库存", "objective": "说明行业周期状态及其形成机制。", "required_dimensions": ["dim-cycle-price", "dim-supply-demand"], "questions": ["当前供需、库存和价格处于什么阶段？"], "evidence_requirements": ["价格与库存序列", "资本开支与需求信号"], "analysis_methods": ["周期信号交叉验证", "底部至当前变化计算"], "required_outputs": ["价格库存表", "周期信号矩阵"], "writing_requirements": ["结论必须附失效条件"]},
+        {"chapter_id": "landscape-04", "title": "技术路线与AI等新兴需求", "objective": "分析技术演进和新需求对产品结构的影响。", "required_dimensions": ["dim-tech-ai"], "questions": ["HBM、先进NAND和企业级SSD如何演进？", "AI需求如何影响行业价值量？"], "evidence_requirements": ["技术和需求动态", "市场或需求指标"], "analysis_methods": ["技术路线图", "需求参数拆解"], "required_outputs": ["技术路线表", "新兴需求结构表"], "writing_requirements": ["技术描述必须连接市场和竞争影响"]},
+        {"chapter_id": "landscape-05", "title": "下游应用与需求结构", "objective": "比较数据中心、服务器、移动、PC、汽车和工业需求。", "required_dimensions": ["dim-supply-demand", "dim-market-size"], "questions": ["哪些下游是核心增长引擎？", "周期性与结构性需求如何区分？"], "evidence_requirements": ["下游需求方向", "至少一个结构性需求测算"], "analysis_methods": ["按场景拆分出货、容量和渗透率"], "required_outputs": ["下游应用矩阵", "需求增长排序"], "writing_requirements": ["不得把所有需求统一描述为增长"]},
+        {"chapter_id": "landscape-06", "title": "竞争格局、主要厂商与商业模式", "objective": "比较主要原厂和产业链公司的竞争位置。", "required_dimensions": ["dim-competition"], "questions": ["市场集中度和竞争壁垒如何？", "主要厂商的产品与资本开支策略有何差异？"], "evidence_requirements": ["市场集中度", "公司披露与战略"], "analysis_methods": ["厂商竞争矩阵", "份额—技术—盈利比较"], "required_outputs": ["竞争格局表", "主要厂商对比表"], "writing_requirements": ["区分公司披露事实和研究判断"]},
+        {"chapter_id": "landscape-07", "title": "中国市场、产业链与国产替代", "objective": "评估国内产业链布局、替代空间和关键约束。", "required_dimensions": ["dim-chain-domestic", "dim-policy-macro"], "questions": ["国内各环节的进展和机会是什么？"], "evidence_requirements": ["产业链布局", "替代驱动与约束"], "analysis_methods": ["环节成熟度和替代空间分析"], "required_outputs": ["中国产业链图表", "机会与约束矩阵"], "writing_requirements": ["无法验证的公司细节列为信息缺口"]},
+        {"chapter_id": "landscape-08", "title": "趋势展望、行动启示、风险与来源", "objective": "形成中期趋势、决策启示和风险边界。", "required_dimensions": ["dim-market-size", "dim-policy-macro"], "questions": ["未来主要趋势和情景是什么？", "研究结论如何转化为行动？"], "evidence_requirements": ["情景参数", "风险触发条件", "全部关键数据来源"], "analysis_methods": ["情景推演", "跨章节一致性审计"], "required_outputs": ["趋势情景表", "行动启示", "风险提示", "数据来源与口径"], "writing_requirements": ["行动建议必须对应前文证据"]}
+      ],
+      "narrative_flow": ["从行业边界和市场结构出发", "分析周期和技术两条主线", "拆解下游需求与竞争格局", "映射中国市场和产业链", "形成趋势、行动和风险闭环"],
+      "quality_gates": {"reference_length_stats": {"source_count": 5, "min_chars": 18770, "median_chars": 31603, "max_chars": 48000, "min_pages": 27, "median_pages": 53, "max_pages": 82}, "target_length_chars": "20000—28000字（中文有效正文）", "target_length_min_chars": 20000, "target_length_max_chars": 28000, "target_length_basis": "按本主题5份来源报告正文字符数中位数31603字的60%—85%折算，并以每个一级章节至少2500字校正下限；目录、来源表和风险章节计入正文，工具调用过程与内部推理不计入。", "minimum_chapters": 8, "minimum_quantitative_exhibits": 7, "minimum_tables": 7, "minimum_source_items": 10, "required_final_sections": ["趋势展望", "风险提示", "数据来源与口径"]}
+    }
+  ]
+}

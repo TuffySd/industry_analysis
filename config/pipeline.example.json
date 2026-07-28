@@ -1,0 +1,37 @@
+{
+  "contract_version": "1.0",
+  "project_root": "..",
+  "paths": {
+    "reports_dir": "reports",
+    "work_dir": "work",
+    "runs_dir": "runs",
+    "dist_dir": "dist/generate-storage-industry-report",
+    "schemas_dir": "schemas",
+    "mcp_contracts_file": "mcp/contracts/tools.json",
+    "mcp_bindings_file": "config/mcp-bindings.production.example.json"
+  },
+  "llm": {
+    "provider": "openai_compatible",
+    "base_url_env": "INDUSTRY_LLM_BASE_URL",
+    "api_key_env": "INDUSTRY_LLM_API_KEY",
+    "model_env": "INDUSTRY_LLM_MODEL",
+    "allowed_base_url_hosts": [
+      "llm-gateway.example.internal"
+    ],
+    "timeout_seconds": 300,
+    "max_retries": 3,
+    "temperature": 0.1,
+    "max_output_tokens": 8192
+  },
+  "pipeline": {
+    "minimum_report_count": 1,
+    "max_document_chars_per_call": 60000,
+    "reuse_cached_results": true,
+    "require_human_review": false,
+    "profile": "portable-package"
+  },
+  "skill": {
+    "name": "generate-storage-industry-report",
+    "description": "使用蒸馏的分析方法和 MCP 工具生成证据可追溯的存储行业研究报告。适用于存储芯片、半导体存储和数据存储的周期、供需、价格、技术、竞争格局、市场空间、政策及投资分析。"
+  }
+}

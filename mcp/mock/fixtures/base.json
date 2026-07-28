@@ -1,0 +1,58 @@
+{
+  "fixture_version": "1.0",
+  "fixed_now": "2026-07-24T10:00:00+08:00",
+  "news": [
+    {
+      "title": "Mock memory producer maintains disciplined capacity plan",
+      "publisher": "Mock Industry Wire",
+      "source_uri": "mock://news/capacity-discipline",
+      "published_at": "2026-07-20T08:00:00+08:00",
+      "summary": "A fictional producer stated that capacity additions would remain tied to verified demand.",
+      "language": "en"
+    },
+    {
+      "title": "Mock AI server demand supports higher-value memory mix",
+      "publisher": "Mock Technology Daily",
+      "source_uri": "mock://news/ai-memory-mix",
+      "published_at": "2026-07-18T09:00:00+08:00",
+      "summary": "A fictional demand survey showed a mix shift toward higher-value server memory.",
+      "language": "en"
+    }
+  ],
+  "market_snapshot": {
+    "metric_id": "mock.dram.contract_price_index",
+    "value": 108.4,
+    "unit": "index",
+    "currency": null,
+    "geography": "global",
+    "product": "DRAM",
+    "as_of_date": "2026-07-23",
+    "revision": "mock-r1"
+  },
+  "market_series": {
+    "metric_id": "mock.dram.contract_price_index",
+    "unit": "index",
+    "currency": null,
+    "frequency": "monthly",
+    "geography": "global",
+    "product": "DRAM",
+    "revision": "mock-r1",
+    "points": [
+      {"date": "2026-04-30", "value": 100.0},
+      {"date": "2026-05-31", "value": 102.5},
+      {"date": "2026-06-30", "value": 105.1},
+      {"date": "2026-07-23", "value": 108.4}
+    ]
+  },
+  "filings": [
+    {
+      "company": "Mock Memory Corp",
+      "filing_type": "quarterly-results",
+      "title": "Mock quarterly operating update",
+      "published_at": "2026-07-19T07:00:00+08:00",
+      "source_uri": "mock://filings/mock-memory-q2",
+      "summary": "Fictional disclosure: inventory days declined and product mix improved."
+    }
+  ]
+}
+

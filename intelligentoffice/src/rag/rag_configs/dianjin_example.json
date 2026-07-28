@@ -1,0 +1,17 @@
+{
+  "ragKnowledgeBases": {
+    "fannual_report": {
+      "provider": "dianjin",
+      "isActive": false,
+      "name": "企业年报信息查询",
+      "description": "企业年报库，包含各企业的年度财务报告",
+      "config": {
+        "endpoint": "https://dianjin.fis.aliyuncs.com",
+        "apiKey": "${DIANJIN_API_KEY}",
+        "libraryId": "7wxwyq7ebj",
+        "defaultTopK": 10,
+        "scoreThreshold": 0
+      }
+    }
+  }
+}

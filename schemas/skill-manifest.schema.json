@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "skill-manifest.schema.json",
+  "title": "Skill Manifest",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "name",
+    "version",
+    "profile",
+    "created_at",
+    "content_hashes",
+    "source_document_ids",
+    "required_capabilities",
+    "validation"
+  ],
+  "properties": {
+    "contract_version": {"type": "string"},
+    "name": {"type": "string"},
+    "version": {"type": "string"},
+    "profile": {
+      "type": "string",
+      "enum": ["portable-package", "portable-single-file"]
+    },
+    "created_at": {"type": "string"},
+    "content_hashes": {"type": "object"},
+    "source_document_ids": {"type": "array", "items": {"type": "string"}},
+    "required_capabilities": {"type": "array", "items": {"type": "string"}},
+    "report_theme_ids": {"type": "array", "items": {"type": "string"}},
+    "validation": {
+      "type": "object",
+      "required": ["portable_contract", "secret_scan"],
+      "properties": {
+        "portable_contract": {"type": "string"},
+        "secret_scan": {"type": "string"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

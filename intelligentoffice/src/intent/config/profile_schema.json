@@ -1,0 +1,172 @@
+{
+  "schema_version": "1.0",
+  "domain": "administrative_office",
+
+  "profile_fields": {
+    "basic_info": {
+      "label": "员工基本信息",
+      "fields": {
+        "employee_id": {"type": "string", "storage": "simple_meta", "label": "员工工号", "description": "员工唯一工号标识"},
+        "department": {"type": "string", "storage": "simple_meta", "label": "所属部门", "description": "员工所在部门名称"},
+        "position": {"type": "string", "storage": "simple_meta", "label": "职务/岗位", "description": "员工当前职务或岗位"},
+        "responsibilities": {"type": "string", "storage": "simple_meta", "label": "工作范畴", "description": "员工负责的具体工作事项"},
+        "work_location": {"type": "string", "storage": "simple_meta", "label": "办公地点", "description": "员工日常办公地点（楼层/园区）"},
+        "cost_center": {"type": "string", "storage": "simple_meta", "label": "成本中心", "description": "员工所属成本中心编码"}
+      },
+      "confirmation_rule": {"source_explicit": 1, "source_implicit": 1}
+    },
+    "leave_preference": {
+      "label": "请假偏好",
+      "fields": {
+        "preferred_agent": {"type": "string", "storage": "simple_meta", "label": "常用代理人", "description": "请假时常用的工作代理人"}
+      },
+      "confirmation_rule": {"source_explicit": 1, "source_implicit": 2}
+    },
+    "dining_preference": {
+      "label": "就餐偏好",
+      "fields": {
+        "preferred_location": {"type": "string", "storage": "simple_meta", "label": "偏好就餐地点", "description": "偏好的具体就餐点/食堂名(如'信息园'/'浦银中心C栋'),不是城市名(不要写'上海'/'北京')"}
+      },
+      "confirmation_rule": {"source_explicit": 1, "source_implicit": 2}
+    },
+    "meeting_preference": {
+      "label": "会议偏好",
+      "fields": {
+        "preferred_rooms": {"type": "array", "storage": "simple_meta", "label": "偏好会议室", "description": "用户最常用的单一偏好会议室(简化为单值)", "item_schema": "string"},
+        "meeting_duration": {"type": "enum", "storage": "simple_meta", "label": "常用会议时长", "description": "通常的会议时长", "options": ["30分钟", "1小时", "1.5小时", "2小时"]}
+      },
+      "confirmation_rule": {"source_explicit": 1, "source_implicit": 2}
+    },
+    "document_preference": {
+      "label": "文档工作偏好",
+      "fields": {
+        "writing_style": {"type": "enum", "storage": "simple_meta", "label": "写作风格偏好", "description": "文档写作风格倾向", "options": ["正式公文", "简洁明了", "详细严谨", "图文并茂"]},
+        "template_preference": {"type": "array", "storage": "simple_meta", "label": "常用模板", "description": "用户最常用的单一文档模板类型(简化为单值)", "item_schema": "string"}
+      },
+      "confirmation_rule": {"source_explicit": 1, "source_implicit": 3}
+    },
+    "work_habit": {
+      "label": "工作习惯",
+      "fields": {
+        "schedule_pattern": {"type": "enum", "storage": "simple_meta", "label": "日程安排模式", "description": "工作时间安排模式", "options": ["早起型", "常规型", "晚工作型", "弹性型"]},
+        "reminder_preference": {"type": "enum", "storage": "simple_meta", "label": "提醒偏好", "description": "日程/待办提醒提前时间偏好", "options": ["提前5分钟", "提前15分钟", "提前30分钟", "提前1小时", "提前1天"]},
+        "communication_style": {"type": "enum", "storage": "simple_meta", "label": "沟通风格偏好", "description": "日常工作沟通风格", "options": ["简洁高效", "详细周全", "轻松随和", "正式严谨"]},
+        "todo_management_style": {"type": "enum", "storage": "simple_meta", "label": "待办管理风格", "description": "管理待办事项的偏好方式", "options": ["按优先级", "按截止日期", "按项目分组", "自由记录"]}
+      },
+      "confirmation_rule": {"source_explicit": 1, "source_implicit": 3}
+    },
+    "behavior_trace": {
+      "label": "行为轨迹",
+      "fields": {
+        "last_leave_date": {"type": "string", "storage": "simple_meta", "label": "最近请假日期", "description": "最近一次请假的日期"},
+        "last_travel_date": {"type": "string", "storage": "simple_meta", "label": "最近出差日期", "description": "最近一次出差的日期"},
+        "frequent_apps": {"type": "array", "storage": "simple_meta", "label": "常用应用/功能", "description": "用户最近最常用的单一系统功能模块(简化为单值)", "item_schema": "string"},
+        "interaction_count": {"type": "integer", "storage": "simple_meta", "label": "交互次数", "description": "系统累计交互次数"},
+        "last_active_time": {"type": "string", "storage": "simple_meta", "label": "最近活跃时间", "description": "最近一次使用系统的时间"}
+      },
+      "confirmation_rule": {"source_explicit": 1, "source_implicit": 1}
+    }
+  },
+
+  "injection_template": "【用户画像】\n{formatted_fields}",
+
+  "intent_field_groups": {
+    "_description": "intent_type → 注入的画像分组列表。键支持完整 intent_type 或点分前缀(最长前缀优先)。未命中任何键时退化为注入全部分组。",
+    "ADMIN_OFFICE.SMART_DINING": ["dining_preference"],
+    "BASIC_OFFICE.SMART_MEETING": ["meeting_preference"],
+    "ADMIN_OFFICE.LEAVE_APPLICATION": ["leave_preference"]
+  },
+
+  "importance_rules": {
+    "high": {
+      "threshold": 0.7,
+      "description": "员工基本信息直接影响所有业务流程的权限判断和流程路由",
+      "intent_keywords": ["工号", "部门", "岗位", "职务", "办公地点"],
+      "intent_types": ["LEAVE_APPLY", "TRAVEL_APPLY", "MEETING_BOOK", "APPROVAL"]
+    },
+    "medium": {
+      "threshold": 0.4,
+      "description": "请假、差旅、会议偏好影响核心办公流程的个性化推荐",
+      "intent_keywords": ["请假", "休假", "出差", "差旅", "会议", "预定", "审批"],
+      "intent_types": ["LEAVE_QUERY", "TRAVEL_QUERY", "MEETING_QUERY", "SCHEDULE_QUERY"]
+    },
+    "low": {
+      "threshold": 0.0,
+      "description": "就餐、文档、工作习惯、行为轨迹为个性化增强信息",
+      "intent_keywords": ["就餐", "食堂", "文档", "报告", "翻译", "PPT"],
+      "intent_types": ["DINING", "DOCUMENT", "FAQ", "NAVIGATION", "GREETING"]
+    }
+  },
+
+  "field_count_config": {
+    "min_required": 1,
+    "countable_fields": [
+      "basic_info.employee_id",
+      "basic_info.department",
+      "basic_info.position",
+      "basic_info.work_location",
+      "leave_preference.annual_leave_quota",
+      "leave_preference.common_leave_types",
+      "leave_preference.preferred_agent",
+      "dining_preference.preferred_location",
+      "travel_preference.frequent_cities",
+      "travel_preference.preferred_transport",
+      "meeting_preference.preferred_rooms",
+      "meeting_preference.common_participants",
+      "meeting_preference.meeting_time_preference",
+      "document_preference.preferred_format",
+      "document_preference.writing_style",
+      "work_habit.schedule_pattern",
+      "work_habit.communication_style",
+      "behavior_trace.frequent_apps"
+    ]
+  },
+
+  "frequency_config": {
+    "decay_days": 30,
+    "decay_factor": 0.5,
+    "max_inactive_days": 90
+  },
+
+  "_extraction_keywords_deprecated": "已废弃：画像沉淀已改为LLM驱动，此配置仅作历史参考保留",
+
+  "extraction_keywords": {
+    "leave_preference.common_leave_types": {
+      "年休假": ["年假", "年休假", "年休", "休年假"],
+      "事假": ["事假", "请事假", "有事"],
+      "病假": ["病假", "生病", "看病", "身体不舒服"],
+      "调休": ["调休", "换休", "补休"],
+      "婚假": ["婚假", "结婚"],
+      "产假": ["产假", "生孩子"],
+      "陪产假": ["陪产假", "陪护假"],
+      "丧假": ["丧假"]
+    },
+    "travel_preference.preferred_transport": {
+      "高铁": ["高铁", "动车", "火车", "铁路"],
+      "飞机": ["飞机", "航班", "机票", "飞"],
+      "自驾": ["自驾", "开车", "驾车"],
+      "大巴": ["大巴", "客车", "班车"]
+    },
+    "meeting_preference.meeting_duration": {
+      "30分钟": ["半小时", "30分钟", "半个小时"],
+      "1小时": ["一小时", "1小时", "一个小时"],
+      "1.5小时": ["一个半小时", "1.5小时", "90分钟"],
+      "2小时": ["两小时", "2小时", "两个小时"]
+    },
+    "document_preference.writing_style": {
+      "正式公文": ["公文", "正式", "红头", "发文"],
+      "简洁明了": ["简洁", "简短", "精简", "要点"],
+      "详细严谨": ["详细", "严谨", "完整", "全面"],
+      "图文并茂": ["图文", "配图", "可视化", "图表"]
+    },
+    "work_habit.schedule_pattern": {
+      "早起型": ["早起", "早到", "早上", "上午效率高"],
+      "常规型": ["正常", "常规", "朝九晚五"],
+      "晚工作型": ["加班", "晚走", "晚上", "夜间"],
+      "弹性型": ["弹性", "灵活", "不固定"]
+    },
+    "behavior_trace.frequent_apps": ["请假", "就餐", "差旅", "会议", "文档", "搜问", "导航", "日程", "待办", "报告"]
+  },
+
+  "extraction_trigger_keywords": ["我是", "我在", "我喜欢", "我通常", "我习惯", "我的部门", "我负责", "一般都", "经常", "每次都", "总是", "平时", "工号是", "负责的"]
+}

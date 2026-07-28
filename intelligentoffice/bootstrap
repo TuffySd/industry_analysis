@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+
+export PORT=9000
+
+# 保证无论当前工作目录在哪里，都能正确找到当前目录下的代码和依赖
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PYTHONPATH="${SCRIPT_DIR}/build:${SCRIPT_DIR}:$PYTHONPATH"
+
+cd "${SCRIPT_DIR}"
+python3 server.py

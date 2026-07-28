@@ -1,0 +1,81 @@
+# Environment files
+.env
+.env.*
+!.env.example
+docker/.env
+src/env/*.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# IDEs
+.vscode/
+.idea/
+*.ipynb
+.ipynb_checkpoints/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Runtime data
+uploads/
+src/tools/skills/*/tmp/*
+!src/tools/skills/*/tmp/.gitkeep
+
+# Local agent metadata
+.agents/
+.codex/
+
+# Downloaded model/index artifacts (provision separately or use Git LFS)
+src/tools/local_tools/avatar_tool/*.onnx
+src/intent/rewriter/entity-recognition/m3e-small/
+src/intent/rewriter/entity-recognition/src/faiss_lib/faiss_index/*.faiss
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/pnpm-lock.yaml
+
+# Backend
+src/.uv-cache/
+src/*.db
+src/__pycache__/
+src/**/__pycache__/

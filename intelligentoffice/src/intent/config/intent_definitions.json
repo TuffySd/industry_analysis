@@ -1,0 +1,615 @@
+{
+  "_description": "意图定义配置：定义所有可识别的用户意图类型，供意图识别模块使用",
+  "_version": "3.0.0",
+  "intents": [
+    {
+      "intent_type": "BASE.EMPLOYEE_FIND",
+      "intent_name": "以事找人",
+      "category": "基础办公",
+      "description": "用户需要根据某个事件、业务或问题找到对应的负责人或相关人员，如'谁负责XX系统开发'、'XX业务的接口人是谁'等",
+      "typical_questions": [
+        "谁负责XX系统开发",
+        "XX业务的接口人是谁",
+        "负责数据分析的人是谁",
+        "谁能帮我解决XX问题",
+        "XX系统的负责人是谁",
+        "XX负责人是谁",
+        "XX系统负责人",
+        "XX平台负责人是谁",
+        "找XX",
+        "XX是做什么的",
+        "XX的联系方式",
+        "XX是谁",
+        "XX在哪里",
+        "XX的工号是多少"
+      ]
+    },
+    {
+      "intent_type": "BASE.KNOWLEDGE_QA",
+      "intent_name": "知识问答",
+      "category": "基础办公",
+      "description": "银行业务知识、名词概念、术语解释、信息查询等，如‘什么是浦闪贷’、‘怎么办理惠闪贷’ 、‘浦发XX’等",
+      "typical_questions": [
+        "什么是浦闪贷",
+        "Python里dict怎么用",
+        "“浦发三超”是什么",
+        "如何办理惠闪贷",
+        "XX业务",
+        "浦发银行私行客户标准是什么？",
+        "查询一下XX的条件"
+      ]
+    },
+    {
+      "intent_type": "CHAT",
+      "intent_name": "闲聊",
+      "category": "闲聊",
+      "description": "日常闲聊、问候等非业务对话",
+      "typical_questions": [
+        "你好",
+        "今天天气怎么样",
+        "谢谢"
+      ]
+    },
+    {
+      "intent_type": "GENERAL_ADVICE",
+      "intent_name": "兜底",
+      "category": "兜底",
+      "description": "无法识别为其他意图时的兜底处理，或金融不合规内容的处理",
+      "typical_questions": [
+        "其他问题",
+        "无法分类的输入"
+      ]
+    },
+    {
+      "category": "基础办公",
+      "description": "用户需要预定会议室...",
+      "intent_name": "智能办会",
+      "intent_type": "BASIC_OFFICE.SMART_MEETING",
+      "typical_questions": [
+        "预定会议室",
+        "帮我订一个明天下午2点的会议室",
+        "预定周五上午的会议室",
+        "帮我预定浦银中心A座明天早上十点的会议室",
+        "预定合肥综合中心会议室"
+      ]
+    },
+    {
+      "intent_type": "DOCUMENT.FINANCIAL_REPORT_RECOGNITION",
+      "intent_name": "财报识别",
+      "category": "文档处理",
+      "description": "用户上传财务报表图片或仅包含财报表格页的 PDF，要求识别资产负债表、利润表、现金流量表等复杂表格并还原为 HTML 表格；区别于普通图片 OCR、财报分析和知识问答",
+      "typical_questions": [
+        "帮我识别这些财报<img_url1>http://example.com/report1.png</img_url1>",
+        "识别这几张财务报表图片",
+        "把这个财报 PDF 识别成表格<doc_url>http://example.com/report.pdf</doc_url>",
+        "提取资产负债表并转成 HTML 表格"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.DINNER",
+      "intent_name": "晚餐申请",
+      "category": "行政办公",
+      "description": "员工通过自然语言申请晚餐，触发地点/时间/审批人卡片填充流程，最终输出就餐申请卡片供前端确认；区别于进度查询/审批/二维码三个同家族子意图",
+      "typical_questions": [
+        "我要申请晚餐",
+        "明天的晚餐帮我申请一下",
+        "申请明天上海外滩的晚餐",
+        "帮我订今天的晚饭"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.PROGRESS_QUERY",
+      "intent_name": "就餐申请进度查询",
+      "category": "行政办公",
+      "description": "员工查询自己的就餐申请记录列表与审核进度，调用 ESF getFoodList 拉取分页列表后渲染 markdown 表格；语义上必须含就餐语境（晚餐/晚饭/就餐），否则与其他业务申请记录冲突",
+      "typical_questions": [
+        "我的晚餐申请审核怎么样了",
+        "查一下我最近的就餐申请",
+        "看看我提交的晚餐申请进度",
+        "晚餐审核状态"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.APPROVAL",
+      "intent_name": "就餐审批",
+      "category": "行政办公",
+      "description": "审批人通过自然语言查看自己的待审批就餐申请列表、批量同意 / 拒绝、翻页浏览；语义上必须同时含就餐语境（晚餐/就餐）和审批人侧关键词（审批/待批/同意/拒绝/驳回）；与 PROGRESS_QUERY（申请人查自己进度）严格区分",
+      "typical_questions": [
+        "我要审批就餐申请",
+        "查一下待审批的晚餐",
+        "同意这两个就餐申请",
+        "拒绝这条就餐申请",
+        "待审批就餐申请有哪些"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.SMART_DINING.QRCODE",
+      "intent_name": "就餐二维码展示",
+      "category": "行政办公",
+      "description": "用户希望打开就餐二维码进行刷码就餐，返回当前环境的 H5 地址链接；与申请发起 / 进度查询 / 审批严格区分",
+      "typical_questions": [
+        "打开就餐二维码",
+        "我要刷码就餐",
+        "给我就餐二维码",
+        "就餐扫码",
+        "就餐码在哪里"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.TRAVELA_APPLY",
+      "intent_name": "出差申请",
+      "category": "行政办公",
+      "description": "员工需要申请出差时使用",
+      "typical_questions": [
+        "帮我发起差旅申请",
+        "我要申请出差"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.TRAVELA_APPLY_QUERY",
+      "intent_name": "出差申请查询",
+      "category": "行政办公",
+      "description": "员工需要查询已申请出差时使用，包括查询出差申请单、审批状态等",
+      "typical_questions": [
+        "我要查询出差申请",
+        "我申请的出差有哪些",
+        "查询下我的差旅申请进度"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.TRAVEL_PENDING_APPROVAL_QUERY",
+      "intent_name": "待审批出差查询",
+      "category": "行政办公",
+      "description": "员工需要查询当前需要自己审批的差旅申请,查询待审批列表",
+      "typical_questions": [
+        "查询我需要审批的差旅申请单",
+        "我有哪些要审批的出差单"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.DOCUMENT_ASSISTANT",
+      "intent_name": "文档智能助手",
+      "category": "基础办公",
+      "description": "用户提供文档下载链接，或直接粘贴文本，要求改写 / 润色 / 扩写 / 续写、生成报告 / 方案 / 通知 / 邮件 / 宣传文案 / 演讲稿、提炼要点 / 生成摘要 / 整理行动项、生成 QA 对，或基于原文回答具体问题。",
+      "typical_questions": [
+        "把这份方案润色得更正式专业",
+        "把这份长文档浓缩成 500 字摘要",
+        "根据这份产品介绍文档生成 10 组 QA 对",
+        "把这份方案扩写成详细的项目报告",
+        "请总结一下《数字金盾立项报告》的核心要点"
+      ]
+    },
+    {
+      "intent_type": "DOCUMENT_CONTENT_CREATION",
+      "intent_name": "文档内容创作",
+      "category": "行政办公",
+      "description": "当用户上传文档，并希望基于文档内容生成新的材料时使用本技能。包括但不限于：报告撰写、方案生成、内容扩写、材料改写为新稿、会议纪要整理为正式文档、根据资料生成文章、邮件、公告、脚本或宣传文案。",
+      "typical_questions": [
+        "把这份文档改写成对外的新闻稿",
+        "基于上传的会议纪要整理一份正式公文",
+        "根据这份资料起草一封通知邮件",
+        "把这份方案扩写成详细的项目报告",
+        "根据上传的文档写一份给管理层的汇报材料"
+      ]
+    },
+    {
+      "intent_type": "BASE.TEXT_TO_IMAGE",
+      "intent_name": "文生图",
+      "category": "基础办公",
+      "description": "帮助用户生成图片base64",
+      "typical_questions": [
+        "帮我生成一张小猫钓鱼的图片",
+        "帮我生成一张图片：一个小男孩打篮球"
+      ]
+    },
+    {
+      "intent_type": "BASE.IMAGE_TO_IMAGE",
+      "intent_name": "图生图",
+      "category": "基础办公",
+      "description": "图生图技能，具备从用户输入中提取参考图片url和编辑描述的能力，根据用户提供的图片（链接或base64）及语言描述，来生成图片",
+      "typical_questions": [
+      "图生图，参考这张图片 https://example.com/pic.png，把它变成梵高风格的油画。",
+      "编辑图片：把 https://example.com/pic1.png 图片背景换成海滩。",
+      "基于这张图片：https://example.com/pic2.png，把猫的眼睛变成蓝色，添加一副墨镜。"
+      ]
+    },
+    {
+      "intent_type": "BASE.TRANSLATION_TEXT",
+      "intent_name": "智能翻译",
+      "category": "基础办公",
+      "description": "帮助用户翻译文本内容、文档内容。**特别支持：直接提供图片 URL，系统将自动识别图片文字并进行翻译**",
+      "typical_questions": [
+        "翻译一下：大漠孤烟直",
+        "翻译成德语：长河落日圆",
+        "帮我翻译下：落霞与孤鹜齐飞",
+        "帮我翻译一下这个图片里面的内容:https://example.com/image.jpg"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.DOCUMENT_CHECKING",
+      "intent_name": "智能文档内容校对",
+      "category": "基础办公",
+      "description": "用户需要将文档进行内容校对，校对字词错误、标点错误、逻辑错误等",
+      "typical_questions": [
+        "文档校对",
+        "内容校对"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SCHEDULE_BOOKING",
+      "intent_name": "预约日程",
+      "category": "基础办公",
+      "description": "用户需要预约日程、线上会议、Call浦会议、Call浦日程、",
+      "typical_questions": [
+        "下午3点拉个线上会。",
+        "预约一个明天上午的项目复盘Call浦会。",
+        "约一个明天下午三点的Call浦会议",
+        "预约一个会议日程"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SCHEDULE_MODIFY",
+      "intent_name": "日程查询与修改",
+      "category": "基础办公-日程管理",
+      "description": "用户需要查询日程、修改日程线上会议、Call浦会议、日程、",
+      "typical_questions": [
+        "查询我最近两天的日程。",
+        "我后天有哪些日程安排",
+        "明天早上的日程帮我增加张三、李四作为参会人",
+        "等会的线上会需要增加下张三并把时间往后延长一个小时"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SCHEDULE_CANCEL",
+      "intent_name": "日程取消",
+      "category": "基础办公-日程管理",
+      "description": "用户需要查询日程、取消日程线上会议、Call浦会议、日程、",
+      "typical_questions": [
+        "查询我最近两天的日程。",
+        "我后天有哪些日程安排",
+        "帮我把我刚才定的日程取消",
+        "明天的日程我不去了，取消吧"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.FORMAT_CONVERSION",
+      "intent_name": "文档格式转化",
+      "category": "基础办公",
+      "description": "用户需要对上传的文档进行格式转化",
+      "typical_questions": [
+        "将这份 pdf 文档转换成 ofd 格式",
+        "把 ppt 转换成 pdf",
+        "格式转换：目标格式为 docx"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.SMART_NAVIGATION",
+      "intent_name": "系统功能导航",
+      "category": "基础办公-智能导航",
+      "description": "用户需要打开指定的应用（移动端），获取对应的网址",
+      "typical_questions": [
+        "我要打开一卡通",
+        "我要打开就餐二维码去吃饭",
+        "我想去报销这次出差的费用",
+        "我想打开罗盘",
+        "我要打开call浦"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.IPMP_DEMAND_QUERY",
+      "intent_name": "需求进度查询",
+      "category": "行政办公",
+      "description": "查询IPMP系统中的需求书列表或需求统计信息，支持按人员、日期范围、需求书名称、三超标签等条件筛选。用户询问需求进度、需求统计、需求提交记录等时触发。",
+      "typical_questions": [
+        "帮我查询段雪平有关个人手机银行的需求信息",
+        "帮我查询我本周提交的需求进度",
+        "帮我查询我上周提交的需求进度",
+        "帮我查询我上月提交的需求进度",
+        "帮我查询我上个季度的需求提交记录",
+        "帮我查询刘晔晖本周提交的需求进度",
+        "帮我查询**需求进度",
+        "帮我查询我部需求进度概况/统计",
+        "查询一下我的需求提交记录",
+        "查询刘晔晖的需求",
+        "查一下需求统计",
+        "查询需求进度",
+        "需求书进度查询",
+        "查询个人手机银行相关需求",
+        "帮我看看最近的需求提交情况",
+        "我上个月提交了哪些需求"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.LEAVE_APPLICATION",
+      "intent_name": "请假申请",
+      "category": "行政办公",
+      "description": "员工通过自然语言申请请假，主要是发起请假的流程，目前只包含年休假申请，其余类型请假申请请直接回复暂不支持",
+      "typical_questions": [
+        "我想请假",
+        "帮我走一下请假流程",
+        "我要报备明天的请假"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.LEAVE_APPROVAL",
+      "intent_name": "请假审批",
+      "category": "行政办公",
+      "description": "员工通过自然语言执行请假审批，对别人发起的请假工单进行审批,不适用于`我的请假审批了吗？`这类意图",
+      "typical_questions": [
+        "请假审批",
+        "我的请假审批列表",
+        "我要批假",
+        "我要审批请假"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.LEAVE_HISTORY",
+      "intent_name": "请假历史查询",
+      "category": "行政办公",
+      "description": "员工通过自然语言查询自己的请假历史,自己发起请假流程的进度,适用于当`用户咨询我的请假审批了吗？`这类意图",
+      "typical_questions": [
+        "我的请假进度",
+        "我的请假审批了吗",
+        "我有哪些请假？",
+        "我的请假进度",
+        "我的请假历史"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.MEETING_MINUTES",
+      "intent_name": "会议纪要生成",
+      "category": "基础办公-会议纪要",
+      "description": "用户需要根据输入的文字、上传的文件、录音或选择的历史会议记录生成会议纪要",
+      "typical_questions": [
+        "帮我生成会议纪要",
+        "根据这个文档生成会议记录",
+        "上传会议录音生成纪要",
+        "用行办会模板生成会议纪要",
+        "根据会议记录整理一份会议纪要",
+        "查询我的历史会议智能记录",
+        "选择会议记录生成纪要",
+        "上传会议文档和模板生成会议纪要"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.GROUP_MSG_SEARCH",
+      "intent_name": "群聊消息查询",
+      "category": "基础办公",
+      "description": "用户需要总结指定群聊的历史消息记录，支持按群聊名称和时间范围查询并归纳要点",
+      "typical_questions": [
+        "帮我总结测试群聊近10天的聊天记录",
+        "总结一下语音测试群的聊天记录",
+        "归纳群聊消息要点",
+        "群聊说了什么，帮我总结"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.GOOD_NEWS_GENERATE",
+      "intent_name": "喜报生成",
+      "category": "智能文档",
+      "description": "用户上传喜报素材文件，生成喜报",
+      "typical_questions": [
+        "帮我制作理财销售的喜报",
+        "生成一张银行保险大单喜报。",
+        "我要发一个对公存款破亿的表彰喜报。",
+        "帮我生成喜报",
+        "生成销售喜报",
+        "批量生成喜报"
+      ]
+    },
+    {
+      "intent_type": "TODO_ASSISTANT.TODO_CREATE",
+      "intent_name": "待办任务创建",
+      "category": "待办秘书-待办任务创建",
+      "description": "用户要创建一个待办任务，基于用户输入关键词提取待办相关内容并输出，用户确认后待办相关信息后完成创建待办",
+      "typical_questions": [
+        "待会11点提醒我提交报告",
+        "明天14点系统投产提醒",
+        "明天17点提醒我填写XX反馈表格"
+      ]
+    },
+    {
+      "intent_type": "TODO_ASSISTANT.TODO_MANAGE",
+      "intent_name": "待办任务管理",
+      "category": "待办秘书-待办任务管理",
+      "description": "根据用户输入相关信息，查询待办任务或完成待办任务",
+      "typical_questions": [
+        "帮我查询今日待办任务",
+        "帮我查询待办秘书的全量待办任务",
+        "帮我完成XX的待办任务"
+      ]
+    },
+    {
+      "intent_type": "TODO_ASSISTANT.TODO_SUMMARY",
+      "intent_name": "工作报告生成",
+      "category": "待办秘书-工作报告生成",
+      "description": "**仅**处理基于个人待办系统的『日报 / 周报』生成，支持当天/昨天日报、本周/上周周报四种相对周期。**严格触发**：用户输入必须含『日报』『周报』『工作报告』之一，或『今天/昨天/本周/上周 + 做了什么/完成了什么』完整短语；**绝对不处理**通用『总结』『帮我总结』『总结一下文档』『总结这段话』『总结会议』『工作总结/周总结/月总结』等模糊摘要请求——这些应路由到 BASIC_OFFICE.DOCUMENT_ASSISTANT（文档智能助手），不要落入本意图。",
+      "typical_questions": [
+        "生成日报",
+        "生成周报",
+        "帮我出一份周报",
+        "今天的日报",
+        "昨天的日报",
+        "本周的周报",
+        "上周的周报",
+        "我这周完成了什么",
+        "上周做了什么"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.MEETINGROOM_MODIFY",
+      "category": "基础办公-会议室管理",
+      "description": "用户需要修改自己已经预定的会议室信息，包括会议主题、时间、地点",
+      "intent_name": "会议室查询与修改",
+      "typical_questions": [
+        "把明天下午的会议改到上午",
+        "修改会议室地点到浦银中心A座",
+        "查看我的预定并把时间推迟一小时"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.MEETINGROOM_CANCEL",
+      "category": "基础办公-会议室管理",
+      "description": "用户需要取消自己已经预定的会议室",
+      "intent_name": "会议室取消",
+      "typical_questions": [
+        "取消我刚才预定的会议室",
+        "取消周五上午9点的会议室"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.MEETINGROOM_SEARCH",
+      "category": "基础办公-会议室管理",
+      "description": "用户需要查看自己已经预定的会议室，或者查看空闲可用的会议室",
+      "intent_name": "会议室查询",
+      "typical_questions": [
+        "查一下我定了哪些会议室",
+        "今天下午有哪些会议室是空闲的",
+        "帮我查询明天的合肥分中心13楼2号会议室今天下午2点是否空闲",
+        "帮我查询XXXX会议室今天下午2点是否空闲"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.NAVIGATE_PPT",
+      "intent_name": "导航PPT",
+      "category": "基础办公-导航PPT",
+      "description": "用户需要制作PPT，导航到罗盘应用并带上用户输入内容",
+      "typical_questions": [
+        "我要制作PPT",
+        "帮我做一个PPT",
+        "打开PPT制作",
+        "制作演示文稿",
+        "做PPT"
+      ]
+    },
+    {
+    "intent_type": "BASIC_OFFICE.ASSIGN_AND_SCORE",
+    "intent_name": "出题与评分",
+    "category": "基础办公",
+    "description": "出题和打分技能，用于智能学习场景。支持基于文档生成问答题目，以及对用户答案进行智能评分。",
+    "typical_questions": [
+      "帮我出题，我要答题和打分",
+      "我要出题练习和打分"
+    ]
+  },
+    {
+      "intent_type": "BASIC_OFFICE.OCR_IMAGE",
+      "intent_name": "OCR图片文字识别",
+      "category": "智能文档-图像解析",
+      "description": "用户需要识别图片中的文字内容，严格按原文输出不润色",
+      "typical_questions": [
+        "帮我识别这张图片中的文字",
+        "OCR识别一下这个截图",
+        "提取图片里的文字内容",
+        "读取这张图片上的文字",
+        "图文识别"
+      ]
+    },
+    {
+      "intent_type": "ADMIN_OFFICE.PROFILE_MANAGEMENT",
+      "category": "行政办公",
+      "description": "用户对自己画像信息（偏好、常用项、默认设置等）的查看或主动修改请求。覆盖两类：(a) 查看自己已设置的偏好/常用项/画像字段，如「我的偏好就餐地点是什么」「查一下我的常用代理人」「看看我的画像」；(b) 主动修改/更新/设置自己的画像字段，如「把就餐地点改为浦银中心C栋」「以后默认代理人是李四」。注意：与通用业务查询（如「查询请假进度」「查询会议室预定」「查询需求」）的区别在于——必须是询问或修改「自己的偏好/画像字段」，而非业务流程数据。",
+      "intent_name": "用户画像管理",
+      "typical_questions": [
+        "把我的偏好就餐地点改为浦银中心C栋",
+        "以后我请假默认代理人是李四",
+        "更新我的办公地点为 B 座 10 楼",
+        "设置我的常用会议室为 10 楼会议室",
+        "把我的写作风格改为简洁高效",
+        "调整我的偏好交通方式为高铁",
+        "把我的常用请假类型改为事假",
+        "我的偏好就餐地点是什么",
+        "查一下我的常用请假代理人",
+        "看看我的画像",
+        "我的常用会议室是哪个",
+        "我之前设置的写作风格是什么"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.RPA.QUERY",
+      "intent_name": "查询 RPA 应用",
+      "category": "基础办公",
+      "description": "查询当前用户名下所有 RPA 处理过程，列出可执行的 RPA 应用",
+      "typical_questions": [
+        "查询RPA应用",
+        "查询rpa应用",
+        "我有哪些RPA",
+        "列出我的RPA处理过程",
+        "查托管的 RPA"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.RPA.EXECUTE",
+      "intent_name": "执行 RPA 应用",
+      "category": "基础办公",
+      "description": "执行某个 RPA 处理过程；用户可能直接说应用名（如『帮我执行邮件回复统计 RPA』），也可能在看到列表后回序号或名称（如『1』『执行报表生成』）",
+      "typical_questions": [
+        "帮我执行邮件回复统计 RPA 应用",
+        "运行 IE 统一认证登录",
+        "跑一下数据日报巡检",
+        "启动客户回访结果归档"
+      ]
+    },
+    {
+      "intent_type": "BASIC_OFFICE.RPA.STATUS",
+      "intent_name": "查询 RPA 运行状态",
+      "category": "基础办公",
+      "description": "查询某个时间区间内 RPA 处理过程的运行状态（待运行/运行中/完成/异常/预警/取消/停止）",
+      "typical_questions": [
+        "查 RPA 状态",
+        "RPA 跑得怎么样",
+        "近三天的 RPA 运行情况",
+        "上月 8 号的 RPA 状态",
+        "查 5 月 1 日到 5 月 5 日的 RPA 运行状态",
+        "昨天的 RPA 处理过程状态"
+      ]
+    },
+    {
+      "intent_type": "BASE.ORG_INFO_QUERY",
+      "intent_name": "组织信息查询",
+      "category": "基础办公",
+      "description": "用户询问一级部门人员数量、团队数量或系统数量，如'我部有多少人'、'科技部多少人'、'总行科技发展部共多少个团队'、'我行有多少个系统'",
+      "typical_questions": [
+        "我部共有多少人",
+        "科技部多少人",
+        "总行办公室共有多少个人",
+        "总行科技发展部人员共有多少个人",
+        "总行科技发展部共多少个团队",
+        "我行共有多少个系统",
+        "我们部门有几个人",
+        "帮我查询一下部门人数"
+      ]
+    },
+    {
+      "intent_type": "BASE.CONF_IMAGE_GENERATION",
+      "intent_name": "头像生成",
+      "category": "基础办公",
+      "description": "头像生成技能，根据用户的描述生成头像与数智化转型培训的议程卡",
+      "typical_questions": [
+        "帮我按照HR照片生成个人专属的【XX】风格Q版头像与数智化转型培训的议程卡片"
+      ]
+    },
+    {
+      "intent_type": "BASE.CONF_AGENDA_INQUIRY",
+      "intent_name": "议程查询",
+      "category": "基础办公",
+      "description": "议程查询技能，根据用户的描述查询活动议程卡片",
+      "typical_questions": [
+        "帮我按照用户的描述查询活动议程卡片"
+      ]
+    },
+    {
+      "intent_type": "FINANCE.STORAGE_INDUSTRY_REPORT",
+      "intent_name": "存储行业研究报告生成",
+      "category": "金融研究",
+      "description": "用户要求生成或深度分析 DRAM、NAND Flash、HBM、企业级 SSD、存储芯片或数据存储行业报告；区别于一般行业问答和单家公司财务分析，本意图要求完整报告结构、最新数据、来源追溯及供需周期分析",
+      "typical_questions": [
+        "生成一份存储行业深度分析报告",
+        "分析 DRAM 和 NAND Flash 的供需周期与价格趋势",
+        "写一份 HBM 市场空间和竞争格局研究报告",
+        "生成企业级 SSD 行业研究报告",
+        "研究存储芯片行业的技术演进、资本开支和投资风险"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "contract_version": "analysis-reference-catalog/v1",
+  "reader_capability_id": "analysis_reference.get",
+  "references": [
+    {
+      "reference_id": "scope-and-ontology",
+      "filename": "scope-and-ontology.md",
+      "title": "范围与术语口径",
+      "load_when": "定义研究对象、指标、产品边界与可比口径时"
+    },
+    {
+      "reference_id": "analysis-dimensions",
+      "filename": "analysis-dimensions.md",
+      "title": "分析维度",
+      "load_when": "构建问题树、选择分析维度及指标时"
+    },
+    {
+      "reference_id": "report-skeletons",
+      "filename": "report-skeletons.md",
+      "title": "报告骨架",
+      "load_when": "选择报告类型、章节结构和章节依赖关系时"
+    },
+    {
+      "reference_id": "report-blueprints",
+      "filename": "report-blueprints.md",
+      "title": "主题化报告蓝图",
+      "load_when": "识别报告主题、向用户澄清方向并建立章节级交付契约时"
+    },
+    {
+      "reference_id": "reasoning-patterns",
+      "filename": "reasoning-patterns.md",
+      "title": "推理模式",
+      "load_when": "将证据转化为分析判断前"
+    },
+    {
+      "reference_id": "source-policy",
+      "filename": "source-policy.md",
+      "title": "来源政策",
+      "load_when": "检索最新事实、选择来源和处理冲突证据前"
+    },
+    {
+      "reference_id": "writing-guide",
+      "filename": "writing-guide.md",
+      "title": "写作指南",
+      "load_when": "组织章节、撰写正文和表达结论时"
+    },
+    {
+      "reference_id": "quality-rubric",
+      "filename": "quality-rubric.md",
+      "title": "质量标准",
+      "load_when": "交付前执行完整性、一致性和证据审计时"
+    },
+    {
+      "reference_id": "distillation-provenance",
+      "filename": "distillation-provenance.md",
+      "title": "蒸馏溯源",
+      "load_when": "内部评审需要追踪分析方法的报告来源时"
+    }
+  ]
+}

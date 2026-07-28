@@ -1,0 +1,20 @@
+{
+  "ragKnowledgeBases": {
+    "finance_docs": {
+      "provider": "bailian",
+      "isActive": true,
+      "name": "企业年报信息查询",
+      "description": "用于查询企业的年报信息",
+      "config": {
+        "endpoint": "https://bailian.cn-beijing.aliyuncs.com",
+        "workspaceId": "llm-u8qw0rdaw9nrjqio",
+        "indexId": "ikoubrsxd1",
+        "accessKeyId": "${ALIBABA_CLOUD_ACCESS_KEY_ID}",
+        "accessKeySecret": "${ALIBABA_CLOUD_ACCESS_KEY_SECRET}",
+        "defaultTopK": 5,
+        "enableReranking": true,
+        "rerankTopN": 5
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "industry-skill-distiller"
+version = "0.1.0"
+description = "Distill storage-industry reports into a portable ReAct SKILL.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+documents = ["docling>=2.0", "pypdf[crypto]>=5,<6"]
+documents-lite = ["pypdf[crypto]>=5,<6"]
+mcp-sdk = ["mcp>=1.27,<2"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+industry-skill = "industry_skill_distiller.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

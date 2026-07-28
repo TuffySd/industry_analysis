@@ -1,0 +1,24 @@
+.DS_Store
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local credential-bearing API example
+my_llm_service.ipynb
+
+# Proprietary or generated artifacts
+reports/*
+!reports/.gitkeep
+work/*
+!work/.gitkeep
+runs/*
+!runs/.gitkeep
+dist/*
+!dist/.gitkeep
+
+# IDE
+.idea/

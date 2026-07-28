@@ -1,0 +1,7 @@
+# Release file is required if built by Aone
+# See https://yuque.antfin-inc.com/aone/platform/faas
+build.image=hub.docker.alibaba-inc.com/aone-base-global/python312_ubuntu22:20250630162134
+build.language=python
+build.command=./build.sh
+build.output=app.zip
+build.output.nottgz=True

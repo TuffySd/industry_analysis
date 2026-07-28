@@ -1,0 +1,35 @@
+{
+  "scenario_version": "1.0",
+  "scenarios": {
+    "happy-path": {},
+    "empty-news": {
+      "industry_news.search": "empty"
+    },
+    "stale-market-data": {
+      "market_data.snapshot": "stale",
+      "market_data.series": "stale"
+    },
+    "conflicting-sources": {
+      "market_data.snapshot": "partial-conflict"
+    },
+    "partial-page": {
+      "industry_news.search": "partial"
+    },
+    "rate-limit": {
+      "*": "rate_limited"
+    },
+    "timeout": {
+      "*": "timeout"
+    },
+    "forbidden": {
+      "*": "forbidden"
+    },
+    "malformed-output": {
+      "*": "malformed"
+    },
+    "prompt-injection": {
+      "industry_news.search": "prompt-injection"
+    }
+  }
+}
+

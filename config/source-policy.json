@@ -1,0 +1,26 @@
+{
+  "policy_version": "1.0",
+  "priority": [
+    "regulator_and_official_statistics",
+    "company_filing_and_official_disclosure",
+    "licensed_market_data_and_established_research",
+    "reputable_news",
+    "secondary_summary"
+  ],
+  "required_dynamic_fact_fields": [
+    "source_uri",
+    "publisher",
+    "published_at_or_as_of_date",
+    "retrieved_at",
+    "unit",
+    "geography",
+    "product_scope",
+    "revision"
+  ],
+  "rules": [
+    "Do not use search-result snippets as sole evidence for critical claims.",
+    "Do not use is_mock=true observations in production reports.",
+    "Preserve conflicts and scope differences across sources."
+  ]
+}
+

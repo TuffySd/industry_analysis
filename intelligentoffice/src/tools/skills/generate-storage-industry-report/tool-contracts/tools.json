@@ -1,0 +1,640 @@
+{
+  "contract_version": "1.0",
+  "protocol_version": "2025-11-25",
+  "tools": [
+    {
+      "name": "industry_news_search",
+      "capability_id": "industry_news.search",
+      "description": "Search storage-industry news within an explicit publication window.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "query",
+          "since",
+          "until"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "since": {
+            "type": "string",
+            "minLength": 10
+          },
+          "until": {
+            "type": "string",
+            "minLength": 10
+          },
+          "language": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "data",
+          "source",
+          "retrieved_at",
+          "is_mock",
+          "warnings",
+          "request_id"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "partial",
+              "stale",
+              "rate_limited",
+              "timeout",
+              "forbidden",
+              "error"
+            ]
+          },
+          "data": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "uri",
+              "publisher",
+              "source_type"
+            ],
+            "properties": {
+              "uri": {
+                "type": "string"
+              },
+              "publisher": {
+                "type": "string"
+              },
+              "source_type": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "retrieved_at": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "as_of_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_mock": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "market_data_snapshot",
+      "capability_id": "market_data.snapshot",
+      "description": "Get the latest approved value for a storage-industry metric.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "metric_id",
+          "as_of_date"
+        ],
+        "properties": {
+          "metric_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "as_of_date": {
+            "type": "string",
+            "minLength": 10
+          },
+          "geography": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "data",
+          "source",
+          "retrieved_at",
+          "as_of_date",
+          "is_mock",
+          "warnings",
+          "request_id"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "partial",
+              "stale",
+              "rate_limited",
+              "timeout",
+              "forbidden",
+              "error"
+            ]
+          },
+          "data": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "uri",
+              "publisher",
+              "source_type"
+            ],
+            "properties": {
+              "uri": {
+                "type": "string"
+              },
+              "publisher": {
+                "type": "string"
+              },
+              "source_type": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "retrieved_at": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "as_of_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_mock": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "market_data_series",
+      "capability_id": "market_data.series",
+      "description": "Get a comparable historical series for a storage-industry metric.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "metric_id",
+          "start_date",
+          "end_date"
+        ],
+        "properties": {
+          "metric_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start_date": {
+            "type": "string",
+            "minLength": 10
+          },
+          "end_date": {
+            "type": "string",
+            "minLength": 10
+          },
+          "frequency": {
+            "type": "string"
+          },
+          "geography": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "data",
+          "source",
+          "retrieved_at",
+          "as_of_date",
+          "is_mock",
+          "warnings",
+          "request_id"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "partial",
+              "stale",
+              "rate_limited",
+              "timeout",
+              "forbidden",
+              "error"
+            ]
+          },
+          "data": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "uri",
+              "publisher",
+              "source_type"
+            ],
+            "properties": {
+              "uri": {
+                "type": "string"
+              },
+              "publisher": {
+                "type": "string"
+              },
+              "source_type": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "retrieved_at": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "as_of_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_mock": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "company_filings_search",
+      "capability_id": "company_filings.search",
+      "description": "Search approved company filings and official disclosures.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "company",
+          "since",
+          "until"
+        ],
+        "properties": {
+          "company": {
+            "type": "string",
+            "minLength": 1
+          },
+          "since": {
+            "type": "string",
+            "minLength": 10
+          },
+          "until": {
+            "type": "string",
+            "minLength": 10
+          },
+          "filing_type": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "data",
+          "source",
+          "retrieved_at",
+          "is_mock",
+          "warnings",
+          "request_id"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "partial",
+              "stale",
+              "rate_limited",
+              "timeout",
+              "forbidden",
+              "error"
+            ]
+          },
+          "data": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "uri",
+              "publisher",
+              "source_type"
+            ],
+            "properties": {
+              "uri": {
+                "type": "string"
+              },
+              "publisher": {
+                "type": "string"
+              },
+              "source_type": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "retrieved_at": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "as_of_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_mock": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "calculation_evaluate",
+      "capability_id": "calculation.evaluate",
+      "description": "Evaluate an arithmetic expression using deterministic local computation.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "expression"
+        ],
+        "properties": {
+          "expression": {
+            "type": "string",
+            "minLength": 1
+          },
+          "precision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "data",
+          "source",
+          "retrieved_at",
+          "is_mock",
+          "warnings",
+          "request_id"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "data": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "uri",
+              "publisher",
+              "source_type"
+            ],
+            "properties": {
+              "uri": {
+                "type": "string"
+              },
+              "publisher": {
+                "type": "string"
+              },
+              "source_type": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "retrieved_at": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "as_of_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_mock": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

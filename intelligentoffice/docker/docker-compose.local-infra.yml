@@ -1,0 +1,106 @@
+# Run from the repository root with: docker compose --env-file .env -f docker/docker-compose.local-infra.yml up -d
+name: intelligentoffice-local-infra
+
+x-redis-auth-env: &redis-auth-env
+  REDIS_USERNAME: ${REDIS_USERNAME:?REDIS_USERNAME must be set in .env}
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
+
+x-redis-common: &redis-common
+  image: redis:7.2-alpine
+  restart: unless-stopped
+  network_mode: host
+  command:
+    - /bin/sh
+    - -ec
+    - |
+      username="$$REDIS_USERNAME"
+      password="$$(printf '%s' "$$REDIS_PASSWORD" | base64 -d)"
+      test -n "$$username"
+      test -n "$$password"
+      exec redis-server \
+        --port "$$REDIS_PORT" \
+        --cluster-enabled yes \
+        --cluster-config-file nodes.conf \
+        --cluster-node-timeout 5000 \
+        --appendonly yes \
+        --dir /data \
+        --user default off \
+        --user "$$username" on ">$$password" "~*" "&*" "+@all" \
+        --masteruser "$$username" \
+        --masterauth "$$password"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: intelligentoffice-postgres
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: agentscope
+      POSTGRES_USER: agentscope
+      POSTGRES_PASSWORD: ali123456
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentscope -d agentscope"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-7000:
+    <<: *redis-common
+    container_name: intelligentoffice-redis-7000
+    environment:
+      <<: *redis-auth-env
+      REDIS_PORT: "7000"
+    volumes: ["redis-7000-data:/data"]
+
+  redis-7001:
+    <<: *redis-common
+    container_name: intelligentoffice-redis-7001
+    environment:
+      <<: *redis-auth-env
+      REDIS_PORT: "7001"
+    volumes: ["redis-7001-data:/data"]
+
+  redis-7002:
+    <<: *redis-common
+    container_name: intelligentoffice-redis-7002
+    environment:
+      <<: *redis-auth-env
+      REDIS_PORT: "7002"
+    volumes: ["redis-7002-data:/data"]
+
+  redis-7003:
+    <<: *redis-common
+    container_name: intelligentoffice-redis-7003
+    environment:
+      <<: *redis-auth-env
+      REDIS_PORT: "7003"
+    volumes: ["redis-7003-data:/data"]
+
+  redis-7004:
+    <<: *redis-common
+    container_name: intelligentoffice-redis-7004
+    environment:
+      <<: *redis-auth-env
+      REDIS_PORT: "7004"
+    volumes: ["redis-7004-data:/data"]
+
+  redis-7005:
+    <<: *redis-common
+    container_name: intelligentoffice-redis-7005
+    environment:
+      <<: *redis-auth-env
+      REDIS_PORT: "7005"
+    volumes: ["redis-7005-data:/data"]
+
+volumes:
+  postgres-data:
+  redis-7000-data:
+  redis-7001-data:
+  redis-7002-data:
+  redis-7003-data:
+  redis-7004-data:
+  redis-7005-data:

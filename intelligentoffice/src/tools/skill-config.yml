@@ -1,0 +1,473 @@
+# ===================== Skill 配置文件 =====================
+# 定义每个 AgentSkill 及其绑定的工具（本地工具 + MCP 工具）
+#
+# 字段说明：
+#   name        - （必填）技能名称，需与 skills/{name}/SKILL.md frontmatter 中的 name 一致
+#   description - （必填）技能简介，供 Agent 判断何时触发此技能
+#   skill_dir   - （必填）SKILL.md 所在目录的相对路径（相对于 backend/src/tools/skills/）
+#   local_tools - （可选）该技能依赖的本地工具 KEY 列表
+#                  KEY 须与 backend/src/tools/local_tools/registry.py 中 _REGISTRY 的键一致
+#                  one_agent.py 请求期根据命中 skill 注册对应 KEY 到 Toolkit
+#   mcp_tools   - （可选）该技能依赖的 MCP 客户端名称列表
+#                  名称须与 mcp_configs/*.json 中 mcpServers 的 key 一致
+#                  Agent 构建时根据 skill 自动过滤出对应的 MCP 工具子集
+#   source      - （可选）技能来源标记
+# =====================================================
+
+agentscope:
+  config:
+    skills:
+      # ---- Skill 1：以事找人 ----
+      - name: employee_find
+        description: >
+          以事找人技能。用户需要根据某个系统、平台、业务或问题找到对应的负责人或相关人员时触发，
+          例如"谁负责XX系统"、"XX的负责人是谁"、"XX平台负责人"、"XX接口人"、"XX负责人"等。
+          【重要】如果是直接找人（如"找XX"、"XXX是做什么的"），直接调用 employee_name_query 即可，无需查询向量数据库。
+          如果是找某业务的负责人（如"OA负责人是谁"），则需先调用知识库检索获取相关文档，从文档内容中提取工号，再调用员工信息接口获取详细信息。
+          Use when: 用户询问"谁负责XX"、"XX接口人是谁"、"谁能帮我解决XX问题"、"XX平台负责人"、"XX负责人"、"找XX"、"XX是做什么的"等需要找到对应负责人的场景。
+        skill_dir: employee_find
+        source: skill-dir
+        local_tools: [knowledge_base, employee_info]
+        mcp_tools: [ ]
+
+      # ---- Skill 2：知识问答 ----
+      - name: knowledge_qa
+        description: >
+          银行场景通用知识问答技能，具备从用户输入中提取银行业务名词、术语、概念等相关知识的能力，通过向量数据库检索相关知识条目，结合 LLM 生成专业、准确的回答。
+           Use when: 用户需要了解银行业务解释、概念定义、信息说明等知识性问题时触发。
+        skill_dir: knowledge_qa
+        source: skill-dir
+        local_tools: [knowledge_base]
+        mcp_tools: [ ]
+
+      # ---- Skill 3：会议室预定 ----
+      - name: meetingroom_booking
+        description: >
+          可用会议室查询技能，具备从用户输入中提取会议预定相关要素的能力，根据用户针对会议室的预定意图或会议室权限、空闲情况查询，并返回用户有权访问、在给定时间段内空闲的会议室信息。通过前端可视化卡片模式提供给用户进行最终信息确认,最终提交会议室预定。
+        skill_dir: meetingroom_booking
+        source: skill-dir
+        local_tools: [meetingroom_booking]
+        mcp_tools: [ ]
+
+      # ---- Skill 4：智能就餐 - 发起就餐申请卡片 ----
+      - name: financial_report_recognition
+        description: >
+          财报复杂表格识别技能。用户上传财报图片或只包含财报表格页的 PDF 并要求识别、
+          提取或转换为 HTML 表格时触发。图片直接调用复杂表格识别工具；PDF 先解析为隔离的
+          临时页面，再由复杂表格识别工具以 Base64 方式批量识别并自动清理。
+        skill_dir: financial_report_recognition
+        source: skill-dir
+        local_tools: [financial_report_recognition]
+        mcp_tools: []
+
+      # ---- Skill 4：智能就餐 - 发起就餐申请卡片 ----
+      - name: dining_application
+        description: >
+          晚餐申请卡片技能。识别到 ADMIN_OFFICE.SMART_DINING.DINNER 意图、并完成非工作日
+          午餐二次校验后,调一次 prepare_dinner_apply_card(传入 LLM 从原文提取的地点字符串
+          与归一化日期列表)即可产出 dinner_apply_confirm 卡片(工具内部串行完成地点/日期/
+          审批权限/审批人查询);后续地点/日期/审批人切换、点击提交全部由前端在卡片上完成,
+          通过独立 HTTP 接口驱动,LLM 不参与提交动作。
+        skill_dir: dining_application
+        source: skill-dir
+        local_tools: [dining_application]
+        mcp_tools: []
+
+      # ---- Skill 5：智能就餐 - 查询就餐申请进度 ----
+      - name: dining_progress_query
+        description: >
+          就餐申请进度查询技能。当用户询问"我的就餐申请进度/审核状态/申请记录/查申请"等问题时触发，
+          调用 get_food_list 拉取分页列表，把 degree/state 翻成可读文案，渲染 markdown 表格返回。
+        skill_dir: dining_progress_query
+        source: skill-dir
+        local_tools: [dining_progress_query]
+        mcp_tools: []
+
+      # ---- Skill 6：智能就餐 - 就餐申请审批 ----
+      - name: dining_approval
+        description: >
+          就餐申请审批卡片技能。审批人查看待审批申请的前 10 条记录卡片；
+          翻页、批量同意、批量拒绝由前端在卡片上通过独立 HTTP 接口直接驱动，
+          不再走 Agent 自然语言交互。
+        skill_dir: dining_approval
+        source: skill-dir
+        local_tools: [dining_approval]
+        mcp_tools: []
+
+      # ---- Skill 7：智能就餐 - 就餐二维码展示 ----
+      - name: dining_qrcode
+        description: >
+          就餐二维码展示技能。当用户表达"打开就餐二维码 / 刷码就餐 / 给我就餐码"等意图时触发，
+          调用 get_dining_qrcode_url 返回当前环境的 H5 地址，以 markdown 链接形式提供给用户点开扫码。
+        skill_dir: dining_qrcode
+        source: skill-dir
+        local_tools: [dining_qrcode]
+        mcp_tools: []
+
+    # ---- Skill 8：文档智能助手 ----
+      - name: document_assistant
+        description: >
+            用户提供文档(包括不限于文档、语音、图片)下载链接，或直接粘贴文本，要求改写、润色、扩写、续写，生成报告/方案/通知/邮件/宣传文案/演讲稿、提炼要点/生成摘要、生成QA对，或基于原文回答具体问题。
+        skill_dir: document_assistant
+        source: skill-dir
+        local_tools: [document_content_extra,analyze_image]
+        mcp_tools: []
+
+    # ---- Skill 9：智能翻译 ----
+      - name: translation_text
+        description: >
+          智能翻译，帮助用户进行翻译文本内容工作，Use When:当用户输入翻译什么内容的时候.
+        skill_dir: translation_text
+        source: skill-dir
+        local_tools: [translation_text,document_content_extra,analyze_image]
+        mcp_tools: []
+
+    # ---- Skill 10：文生图 ----
+      - name: text_to_image
+        description: >
+          文生图，帮助用户生成图片的base64，Use When:当用户想要生成图片的时候
+        skill_dir: text_to_image
+        source: skill-dir
+        local_tools: [text_to_image]
+        mcp_tools: []
+
+      # ---- Skill 11：文档内容校对 ----
+      - name: document_checking
+        description: >
+          文档校对技能，根据用户上传的文档内容，进行校对字词错误、标点错误、逻辑错误等，并返回给前端内容
+          当用户需要文档校对、内容校对时触发。
+        skill_dir: document_checking
+        source: skill-dir
+        local_tools: [file_extraction]
+        mcp_tools: []
+
+      # ---- Skill 12：预约日程 ----
+      - name: schedule_booking
+        description: >
+          预约日程技能，具备从用户输入中提取日程预定相关要素的能力，根据用户的预定意图，应用默认规则补全缺失参数（如时间、地点、标题、参会人等），并通过前端可视化卡片模式提供给用户进行最终信息确认，最终提交日程预定。
+        skill_dir: schedule_booking
+        source: skill-dir
+        local_tools: [schedule_booking]
+        mcp_tools: [ ]
+
+      # ---- Skill 13：日程查询与修改管理 ----
+      - name: schedule_modify
+        description: >
+          日程修改技能，涵盖日程查询、修改功能。具备从用户输入中提取时间、日程ID等要素的能力。查询时默认处理当天日程；修改时需识别目标日程返回对应日程信息；确认即可执行修改操作。
+        skill_dir: schedule_modify
+        source: skill-dir
+        local_tools: [schedule_modify]
+        mcp_tools: [ ]
+
+      # ---- Skill 14：日程取消管理 ----
+      - name: schedule_cancel
+        description: >
+          日程取消技能，涵盖日程查询、取消功能。具备从用户输入中提取时间、日程ID等要素的能力。查询时默认处理当天日程；取消时需识别目标日程返回对应日程信息；确认即可执行修改操作。
+        skill_dir: schedule_cancel
+        source: skill-dir
+        local_tools: [schedule_cancel]
+        mcp_tools: [ ]
+
+
+      # ---- Skill 15：文件格式转化 ----
+      - name: document_format_conversion
+        description: >
+          文件格式转化技能，用于对用户上传的文档进行格式转化。
+        skill_dir: document_format_conversion
+        source: skill-dir
+        local_tools: [document_format_conversion]
+        mcp_tools: []
+
+      # ---- Skill 16：智能导航 - 跳转指定应用 ----
+      - name: smart_navigation
+        description: >
+          智能导航技能，具备从用户输入中识别需要打开的应用的能力，根据用户指令返回对应应用的移动端网址。通过前端直接跳转应用。
+        Use when: 用户需要打开某个应用、访问某个系统页面时触发。
+        skill_dir: smart_navigation
+        source: skill-dir
+        local_tools:  [app_navigation, format_card]
+        mcp_tools: [ ]   # 本地工具，不依赖 MCP
+
+      # ---- Skill 17：图片文字识别 ----
+      - name: ocr_image
+        description: >
+          OCR图片文字识别技能，使用视觉大模型识别图片中的文字内容，严格原样输出。
+          支持图片URL、Base64编码和文件路径三种输入方式。
+          Use when: 用户需要识别图片中的文字、提取图片文字、OCR识别时触发。
+        skill_dir: ocr_image
+        source: skill-dir
+        local_tools: [ocr_image]
+        mcp_tools: []
+
+      # ---- Skill 18：需求进度查询 ----
+      - name: ipmp_demand_query
+        description: >
+          需求进度查询技能。当用户询问需求进度、需求统计、需求提交记录等问题时触发。
+          支持按人员、日期范围、部门、需求书名称、三超标签等条件查询需求信息。
+          使用 user_domain_query 查询用户域账号，使用 ipmp_demand_query 查询IPMP需求信息。
+          Use when: 用户询问"帮我查询我本周提交的需求进度"、"帮我查询刘晔晖本周提交的需求进度"、
+          "帮我查询部门上周提交的需求进度"、"帮我查询我部需求进度概况/统计"等问题时触发。
+        skill_dir: ipmp_demand_query
+        source: skill-dir
+        local_tools: [ipmp_demand, employee_info]
+        mcp_tools: [ ]
+      # ---- Skill 19：待办任务创建 ----
+      - name: todo_create
+        description: >
+          待办创建助手技能，用户输入待办事项后自动解析关键参数（标题、截止时间、执行人、优先级、提醒时间等），
+          生成结构化的待办JSON数据。
+          Use when: 用户明确要创建、添加、新建待办任务时调用
+          触发词: 创建待办、添加待办、新建待办、待办创建、设置提醒、安排任务
+        skill_dir: todo_create
+        source: skill-dir
+        local_tools: [todo_create,time_extract_tools,employee_info]
+        mcp_tools: [ ]
+      # ---- Skill 20：待办任务管理 ----
+      - name: todo_manage
+        description: >
+          待办管理助手技能，用于响应用户查询待办任务、将待办状态修改为完成等请求。
+          本Skill包含两个独立流程：待办查询流程 和 待办完成流程。
+          Use when: 用户要查询待办、查看待办列表、将待办标记为完成时调用
+          触发词: 查询待办、查一下待办、有哪些待办、完成待办、待办完成
+        skill_dir: todo_manage
+        source: skill-dir
+        local_tools: [todo_query,todo_update,time_extract_tools,employee_info]
+        mcp_tools: [ ]
+      # ---- Skill 21：工作报告生成 ----
+      - name: todo_summary
+        description: >
+          工作报告生成
+        skill_dir: todo_summary
+        source: skill-dir
+        local_tools: [ todo_query_for_summary ,todo_update,time_extract_tools,generate_timestamp_pair_tool ]
+        mcp_tools: [ ]
+
+      # ---- Skill 22：喜报生成 ----
+      - name: good_news_generate
+        description: >
+            用户上传喜报素材文件，批量生成喜报
+        skill_dir: good_news_generate
+        source: skill-dir
+        local_tools: [generate_good_news]    # ← 引用 _REGISTRY 中的 KEY
+        mcp_tools: []
+      # ---- Skill 23：智能差旅 - 发起出差申请 ----
+      - name: travel_apply
+        description: >
+          发起出差申请技能，用于行政办公智能差旅场景下发起差旅申请、填写出差申请卡片并提交申请。用户要申请出差、新建出差申请时触发。
+          按 CoT 流程依次调用查询工具，生成 apply_confirm 卡片供前端确认；用户确认后调用 add_travel_apply 提交申请。
+        skill_dir: travel_apply
+        source: skill-dir
+        local_tools: [ travel]
+        mcp_tools: [ ]   # 本地工具，不依赖 MCP
+
+      # ---- Skill 24：智能差旅 - 查询出差申请 ----
+      - name: travel_apply_query
+        description: >
+          查询差旅申请进度技能，用于行政办公智能差旅场景下查看我的出差申请列表、查看已提交差旅申请、分页获取出差记录、查看出差申请状态，查看待审批差旅详情、查看出差城市/附件/审批节点/成本中心/出差人员等明细。
+          Use when: 用户要查询出差申请列表、出差申请进度、出差申请详情等。
+        skill_dir: travel_apply_query
+        source: skill-dir
+        local_tools: [ travel ]
+        mcp_tools: [ ]   # 本地工具，不依赖 MCP
+
+      # ---- Skill 25：智能差旅 - 查询待审批出差申请 ----
+      - name: travel_pending_approval_query
+        description: >
+          查询差旅待审批列表技能，用于行政办公智能差旅场景下查看我的待审批列表。
+          Use when: 用户要查询可审批的出差申请列表。
+        skill_dir: travel_pending_approval_query
+        source: skill-dir
+        local_tools: [ travel ]
+        mcp_tools: [ ]   # 本地工具，不依赖 MCP
+
+      # ---- Skill 26：会议纪要生成 - 生成会议纪要 ----
+      - name: meeting_minutes
+        description: >
+           会议纪要生成技能，支持根据用户输入的文字、上传的文件（文档/录音）、或选择的历史会议记录生成结构化会议纪要。支持默认标准模板、行办会模板或用户自定义模板。
+        Use when: 用户需要生成会议纪要、整理会议记录、上传会议文档生成纪要、根据历史会议生成纪要时触发。
+        skill_dir: meeting_minutes
+        source: skill-dir
+        local_tools: [long_content_extra,document_content_extra, meeting_minutes, format_summary_to_image_card, time_conversion]
+        mcp_tools: []   # 本地工具，不依赖 MCP
+
+# ---- Skill 26.1：会议纪要生图 - 生成会议纪要图片 ----
+      - name: meeting_minutes_image
+        description: >
+           会议纪要生图技能，将已生成的会议纪要（Markdown格式）转换为图片形式展示。当用户在会议纪要生成后表示需要生成图文时触发。
+        Use when: 用户在生成会议纪要后明确表示需要将会议纪要生成为图片时触发。
+        skill_dir: meeting_minutes_image
+        source: skill-dir
+        local_tools: [meeting_minutes, format_summary_to_image_card]
+        mcp_tools: []   # 本地工具，不依赖 MCP
+
+      # ---- Skill 27：请假申请 - 发起请假申请 ----
+      - name: leave_application
+        description: >
+         请假申请skill技能。当用户询问申请请假、发起请假流程等问题时触发，
+          按 CoT 流程依次调用年假余额查询、请假人岗位信息查询，
+          生成 leave_confirm 卡片供前端确认；用户确认后调用 leave_submit 提交申请。
+        skill_dir: leave_application
+        source: skill-dir
+        local_tools: [leave_application]
+        mcp_tools: []   # 本地工具，不依赖 MCP
+
+     # ---- Skill 28：请假审批 - 执行请假审批 ----
+      - name: leave_approval
+        description: >
+         请假审批skill技能。当用户询问请假审批、执行批假流程等问题时触发，
+          按 CoT 流程依次调用待审批请假列表，
+          生成 leave_approval 卡片供前端确认；用户确认后调用 leave_approve 提交申请。
+        skill_dir: leave_approval
+        source: skill-dir
+        local_tools: [leave_approval]
+        mcp_tools: []   # 本地工具，不依赖 MCP
+
+     # ---- Skill 29：请假历史查询 - 查询请假进度 ----
+      - name: leave_history
+        description: >
+         请假历史查询skill技能。当用户询问请假进度、请假历史等问题时触发，
+          按 CoT 流程调用请假历史列表查询，
+          生成 leave_history 卡片供前端展示。
+        skill_dir: leave_history
+        source: skill-dir
+        local_tools: [leave_history]
+        mcp_tools: []   # 本地工具，不依赖 MCP
+
+      # ---- Skill 30：会议室修改----
+      - name: meetingroom_modify
+        description: >
+          会议室修改技能，包含会议室预定的修改能力。能够从用户输入中提取时间、地点等参数，依据用户权限及会议室空闲情况进行综合校验，协助用户完成预定信息的变更操作。
+        skill_dir: meetingroom_modify
+        source: skill-dir
+        local_tools: [meetingroom_modify]
+        mcp_tools: [ ]
+
+      # ---- Skill 31：会议室取消----
+      - name: meetingroom_cancel
+        description: >
+          会议室取消技能，包含已预定会议室的取消能力。能够从用户输入中提取时间、地点等参数，获取到用户要取消的会议室，协助用户完成预定信息的撤销操作。
+        skill_dir: meetingroom_cancel
+        source: skill-dir
+        local_tools: [ meetingroom_cancel ]
+        mcp_tools: [ ]
+
+      # ---- Skill 32：会议室查询----
+      - name: meetingroom_search
+        description: >
+          会议室查询技能，包含已预定会议室查询和空闲会议室查询能力。能够从用户输入中提取时间、地点等参数，获取到用户要查询的已预定的会议室信息，以及空闲可用的会议室查询。
+        skill_dir: meetingroom_search
+        source: skill-dir
+        local_tools: [ meetingroom_search ]
+        mcp_tools: [ ]
+
+      # ---- Skill 33：导航PPT - 跳转罗盘制作PPT ----
+      - name: navigate_ppt
+        description: >
+          导航PPT技能，当识别到用户有制作PPT的意图时，自动导航到罗盘应用并将用户输入作为参数传递。通过前端直接跳转应用。支持用户输入文本或上传文件。
+        Use when: 用户需要制作PPT、创建演示文稿时触发。
+        skill_dir: navigate_ppt
+        source: skill-dir
+        local_tools: [ format_navigate_ppt_card, document_content_extra, user_id_encryption ]
+        mcp_tools: [ ]   # 本地工具，不依赖 MCP
+
+      # ---- Skill 34：出题与评分 - 出题与评分 ----
+      - name: assign_and_score
+        description: >
+           出题和打分技能，用于智能学习场景。支持基于文档生成问答题目，以及对用户答案进行智能评分。
+        Use when: 用户需要根据文档出题、生成练习题，或者需要对用户答案进行评分时。
+        skill_dir: assign_and_score
+        source: skill-dir
+        local_tools: [document_content_extra]
+        mcp_tools: []   # 本地工具，不依赖 MCP
+
+      # ---- Skill 35：图生图 ----
+      - name: image_to_image
+        description: >
+          图生图技能，具备从用户输入中提取参考图片url和编辑描述的能力，根据用户提供的图片（链接或base64）及语言描述，来生成图片。
+          use_when: 用户需要基于现有图片进行修改、风格迁移、内容编辑、生成新图片或参考生成时触发。
+        skill_dir: image_to_image
+        source: skill-dir
+        local_tools: [image_to_image]
+        mcp_tools: []
+
+      # ---- Skill 36：用户画像管理（查看 + 修改） ----
+      - name: profile_management
+        description: >
+          用户画像管理技能。覆盖两类请求：
+          (a) 查看：用户询问自己已设置的偏好/常用项/画像字段，如「我的偏好就餐地点是什么」「看看我的画像」，
+              调用 view_user_profile 工具返回当前画像全量摘要；
+          (b) 修改：用户明确表达「修改 / 更新 / 设置」自己的偏好或画像字段（就餐地点、常用代理人、办公地点、写作风格等），
+              调用 update_user_profile 工具，由 LLM 解析自然语言并写入画像。
+        skill_dir: profile_management
+        source: skill-dir
+        local_tools: [ update_user_profile, view_user_profile ]
+        mcp_tools: [ ]
+
+      # ---- Skill 37：服务号内容总结 ----
+      - name: panda_agent_public_account_summary
+        description: >
+          从输入文本中获取服务号名，使用 `get_pub_id` 工具获取 `pub_id`, 使用 `submit_pub_account_summary` 工具获取服务号内容、上传文件到pandaAgent并提交总结任务，最后用固定的JSON格式输出任务提交结果。
+          Use when: 用户请求总结服务号内容时触发。
+        skill_dir: panda_agent_public_account_summary
+        source: skill-dir
+        local_tools: [get_pub_id, submit_pub_account_summary]
+        mcp_tools: []
+      
+      # ---- Skill 38: panda agent 通用任务 ----
+      - name: panda_agent_normal_task
+        description: >
+            PandaAgent任务技能，用于处理各种任务请求，当用户的请求中包含@Panda Agent时触发。
+        skill_dir: panda_agent_normal_task
+        source: skill-dir
+        local_tools: [fetch_push_run]
+        mcp_tools: []
+
+      # ---- Skill 47：组织信息查询 ----
+      - name: org_info_query
+        description: >
+          组织信息查询技能。支持查询一级部门人员数量、总行科技部团队和系统数量。
+          Use when: 用户询问"XX部门有多少人"、"我部有多少人"、"多少个团队"、"多少个系统"等。
+        skill_dir: org_info_query
+        source: skill-dir
+        local_tools: [org_info]
+        mcp_tools: []
+
+      # ---- Skill 48：Rpa应用管理 ----
+      - name: rpa_management
+        description: >
+          RPA 应用管理技能。查询当前用户名下的 RPA 处理过程列表、按序号或名称执行某个 RPA、查询某区间的运行状态。
+        skill_dir: rpa_management
+        source: skill-dir
+        local_tools: [rpa_management]
+        mcp_tools: []
+
+      # ---- Skill 49：头像生成 ----
+      - name: conf_image_generation
+        description: >
+          头像生成技能，根据用户的描述，来生成头像。
+          use_when: 用户需要修改头像风格时触发。
+        skill_dir: conf_image_generation
+        source: skill-dir
+        local_tools: [conf_image_generation]
+        mcp_tools: [ ]
+
+      # ---- Skill 49：议程卡片查询 ----
+      - name: conf_agenda_inquiry
+        description: >
+          查询议程卡片技能，根据用户的描述，查询活动议程卡片。
+          use_when: 用户需要查询议程卡片时触发。
+        skill_dir: conf_agenda_inquiry
+        source: skill-dir
+        local_tools: [conf_agenda_inquiry]
+        mcp_tools: [ ]
+
+      # ---- Skill 50：存储行业研究报告生成 ----
+      - name: generate-storage-industry-report
+        description: >
+          使用从多份存储行业研究报告中蒸馏出的分析方法，生成证据可追溯的中文存储行业报告。
+          适用于 DRAM、NAND Flash、HBM、企业级 SSD、数据存储的周期、供需、价格、
+          技术、竞争格局、市场空间、政策与投资分析。
+        skill_dir: generate-storage-industry-report
+        source: skill-dir
+        local_tools: [storage_industry_report]
+        mcp_tools: [ ]

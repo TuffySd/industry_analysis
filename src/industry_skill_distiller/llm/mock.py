@@ -1,0 +1,415 @@
+import json
+import time
+from typing import Any, Dict, List
+
+from ..errors import LLMError
+from ..schema import validate
+from .base import LLMRequest, LLMResponse
+
+
+class MockLLMClient:
+    """Deterministic LLM replacement used for tests and local demos."""
+
+    model = "mock-llm"
+
+    def health_check(self) -> Dict[str, Any]:
+        return {
+            "status": "ok",
+            "provider": "mock",
+            "model": self.model,
+            "request_id": "mock-health",
+            "latency_seconds": 0.0,
+        }
+
+    def generate_text(self, request: LLMRequest) -> LLMResponse:
+        return self._respond(request, {"message": "mock response"})
+
+    def generate_structured(self, request: LLMRequest) -> LLMResponse:
+        if request.response_schema is None:
+            raise LLMError("Structured request requires response_schema")
+        operation = request.operation
+        if operation == "extract_report_profile":
+            value = self._profile(request.context)
+        elif operation == "extract_method_cards":
+            value = self._cards(request.context)
+        elif operation == "synthesize_method_library":
+            value = self._library(request.context)
+        elif operation == "synthesize_report_blueprints":
+            value = self._report_blueprints(request.context)
+        else:
+            raise LLMError(f"Mock LLM has no response for operation {operation}")
+        validate(value, request.response_schema)
+        return self._respond(request, value)
+
+    def _respond(self, request: LLMRequest, value: Dict[str, Any]) -> LLMResponse:
+        start = time.monotonic()
+        text = json.dumps(value, ensure_ascii=False)
+        return LLMResponse(
+            text=text,
+            parsed=value,
+            model=self.model,
+            request_id=f"mock-{request.operation}",
+            finish_reason="stop",
+            usage={"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            latency_seconds=time.monotonic() - start,
+            retries=0,
+        )
+
+    @staticmethod
+    def _profile(context: Dict[str, Any]) -> Dict[str, Any]:
+        evidence_ids: List[str] = list(context.get("evidence_ids", []))
+        document_id = str(context["document_id"])
+        return {
+            "schema_version": "1.0",
+            "document_id": document_id,
+            "report_type": "存储行业深度研究报告",
+            "primary_theme": "周期供需与投资价值",
+            "secondary_themes": ["技术演进", "竞争格局"],
+            "objective": "判断存储行业供需、价格和盈利周期的变化",
+            "audience": ["行业研究人员", "经营决策者"],
+            "core_questions": [
+                "供需是否正在改善",
+                "价格变化能否持续并传导至盈利",
+            ],
+            "section_roles": [
+                {"section": "行业概览", "role": "scope"},
+                {"section": "供需与价格", "role": "cycle-analysis"},
+            ],
+            "chapter_patterns": [
+                {
+                    "title": "行业概览与研究框架",
+                    "role": "界定范围并建立问题树",
+                    "core_questions": ["研究对象和关键口径是什么"],
+                    "analysis_dimensions": ["产品", "地域", "时间"],
+                    "evidence_forms": ["分类表", "市场规模"],
+                    "output_function": "为后续章节建立统一比较口径",
+                },
+                {
+                    "title": "供需、库存与价格周期",
+                    "role": "交叉验证周期位置",
+                    "core_questions": ["价格改善是否具备持续性"],
+                    "analysis_dimensions": ["供给", "需求", "库存", "价格"],
+                    "evidence_forms": ["时间序列表", "同比环比计算"],
+                    "output_function": "形成周期阶段判断及失效条件",
+                },
+                {
+                    "title": "竞争、盈利与投资映射",
+                    "role": "把行业判断映射到产业链和行动",
+                    "core_questions": ["哪些环节获得更高盈利弹性"],
+                    "analysis_dimensions": ["竞争", "盈利", "估值"],
+                    "evidence_forms": ["厂商对比表", "情景矩阵"],
+                    "output_function": "形成投资启示与风险边界",
+                },
+            ],
+            "argument_flow": [
+                "先定义产品和市场口径",
+                "再用供需库存价格交叉判断周期",
+                "最后映射竞争盈利并给出情景风险",
+            ],
+            "exhibit_patterns": ["时间序列表", "厂商对比表", "情景矩阵"],
+            "writing_style": {
+                "toc_present": True,
+                "hierarchy_depth": 3,
+                "dominant_structures": ["总分结构", "问题—证据—判断"],
+                "conclusion_style": "先给核心判断，再说明证据、限定和风险",
+            },
+            "document_statistics": dict(
+                context.get("document_statistics")
+                or {"text_chars": 30000, "page_count": 40, "span_count": 40}
+            ),
+            "dimensions": ["供需", "库存", "价格", "盈利"],
+            "evidence_ids": evidence_ids[:8],
+        }
+
+    @staticmethod
+    def _cards(context: Dict[str, Any]) -> Dict[str, Any]:
+        document_id = str(context["document_id"])
+        evidence_ids = list(context.get("evidence_ids", []))
+        if not evidence_ids:
+            evidence_ids = [f"{document_id}:span-0001"]
+        return {
+            "schema_version": "1.0",
+            "document_id": document_id,
+            "cards": [
+                {
+                    "method_id": f"{document_id}-cycle",
+                    "title": "库存—价格—供给纪律联合判断周期",
+                    "dimension": "cycle",
+                    "objective": "识别存储行业所处周期阶段及拐点可信度",
+                    "questions": [
+                        "渠道和原厂库存是否同步改善",
+                        "现货价与合同价的变化是否相互验证",
+                        "减产与资本开支纪律是否持续",
+                    ],
+                    "inputs": [
+                        "渠道库存",
+                        "原厂库存天数",
+                        "现货价格",
+                        "合同价格",
+                        "稼动率与资本开支",
+                    ],
+                    "steps": [
+                        "统一各指标时间和产品口径",
+                        "先判断库存阶段",
+                        "用现货价格验证边际变化",
+                        "用合同价格和供给纪律判断持续性",
+                    ],
+                    "reasoning": [
+                        "库存下降但供给未收缩时，价格改善可能缺乏持续性",
+                        "库存、价格和供给纪律共振时，周期判断置信度提高",
+                    ],
+                    "outputs": ["周期阶段", "拐点信号", "结论置信度"],
+                    "applicability": ["行业周期跟踪", "供需与价格分析"],
+                    "risks": ["混用位元增长和收入增长", "只根据单一价格信号判断"],
+                    "writing_guidance": [
+                        "先给证据，再解释传导，最后给出限定条件"
+                    ],
+                    "evidence_ids": evidence_ids[:4],
+                    "confidence": 0.8,
+                },
+                {
+                    "method_id": f"{document_id}-profit",
+                    "title": "价格与产品结构向盈利的传导分析",
+                    "dimension": "profitability",
+                    "objective": "判断价格改善对收入和毛利率的影响",
+                    "questions": [
+                        "价格变化对应哪些产品",
+                        "成本、良率和产品结构如何变化",
+                        "合同价格传导存在多长时滞",
+                    ],
+                    "inputs": [
+                        "平均销售价格（ASP）",
+                        "产品组合",
+                        "单位成本",
+                        "良率",
+                        "毛利率",
+                    ],
+                    "steps": [
+                        "拆分销量、价格和产品结构",
+                        "识别成本与良率变化",
+                        "建立价格到毛利率的时滞关系",
+                    ],
+                    "reasoning": [
+                        "ASP 上升只有在成本与产品组合不恶化时才转化为盈利改善"
+                    ],
+                    "outputs": ["盈利方向", "传导时点", "敏感性"],
+                    "applicability": ["行业盈利分析", "公司映射"],
+                    "risks": ["忽略产品口径", "把收入增长直接等同于毛利改善"],
+                    "writing_guidance": ["显式区分事实、推导和情景假设"],
+                    "evidence_ids": evidence_ids[-4:],
+                    "confidence": 0.75,
+                },
+            ],
+        }
+
+    @staticmethod
+    def _library(context: Dict[str, Any]) -> Dict[str, Any]:
+        cards = list(context.get("cards", []))
+        source_document_ids = sorted(
+            {str(card.get("source_document_id")) for card in cards}
+        )
+        source_document_ids = [
+            item for item in source_document_ids if item and item != "None"
+        ]
+        dimensions = []
+        for index, card in enumerate(cards, 1):
+            card_value = card.get("card", {})
+            if card_value:
+                dimensions.append(
+                    {
+                        "dimension_id": f"mock-dimension-{index}",
+                        "title": card_value["title"],
+                        "objective": card_value["objective"],
+                        "questions": card_value["questions"],
+                        "inputs": card_value["inputs"],
+                        "steps": card_value["steps"],
+                        "reasoning": card_value.get("reasoning", []),
+                        "outputs": card_value["outputs"],
+                        "applicability": card_value["applicability"],
+                        "risks": card_value["risks"],
+                        "writing_guidance": card_value.get(
+                            "writing_guidance", []
+                        ),
+                        "supporting_document_ids": [
+                            str(card["source_document_id"])
+                        ],
+                    }
+                )
+        return {
+            "schema_version": "1.0",
+            "scope_summary": "面向半导体存储行业的周期、供需、价格、技术与盈利分析",
+            "skeletons": [
+                {
+                    "name": "存储行业周期分析",
+                    "purpose": "判断行业周期位置、拐点及盈利传导",
+                    "sections": [
+                        "任务与口径",
+                        "需求",
+                        "供给",
+                        "库存",
+                        "价格",
+                        "盈利传导",
+                        "情景与风险",
+                    ],
+                    "required_dimensions": [
+                        item["dimension_id"] for item in dimensions
+                    ],
+                }
+            ],
+            "dimensions": dimensions,
+            "reasoning_patterns": [
+                "使用主张—证据—推理—限定—反证结构",
+                "先统一时间、单位和产品口径，再做方向判断",
+                "用多个独立领先与滞后指标交叉验证周期拐点",
+            ],
+            "writing_rules": [
+                "每节按问题—证据—分析—判断—限定—含义组织",
+                "执行摘要只能使用正文已经证明的结论",
+            ],
+            "quality_rules": [
+                "关键数字必须有来源和 as_of_date",
+                "不得把相关性直接写成因果",
+                "信息不足时明确降级，不得编造事实",
+                "工具数据的内部实现字段只用于宿主审计，不得写入报告正文",
+            ],
+            "capability_requirements": [
+                {
+                    "capability_id": "industry_news.search",
+                    "required": True,
+                    "purpose": "获取指定时间窗内的行业动态",
+                },
+                {
+                    "capability_id": "market_data.snapshot",
+                    "required": True,
+                    "purpose": "获取带口径和时点的最新指标",
+                },
+                {
+                    "capability_id": "market_data.series",
+                    "required": True,
+                    "purpose": "分析价格、库存和需求的时间序列",
+                },
+                {
+                    "capability_id": "company_filings.search",
+                    "required": True,
+                    "purpose": "交叉验证公司披露与经营信息",
+                },
+                {
+                    "capability_id": "calculation.evaluate",
+                    "required": False,
+                    "purpose": "执行确定性计算与单位换算",
+                },
+            ],
+            "source_document_ids": source_document_ids,
+        }
+
+    @staticmethod
+    def _report_blueprints(context: Dict[str, Any]) -> Dict[str, Any]:
+        profiles = list(context.get("profiles", []))
+        library = dict(context.get("method_library", {}))
+        source_document_ids = sorted(
+            {
+                str(profile.get("document_id") or "")
+                for profile in profiles
+                if profile.get("document_id")
+            }
+        ) or list(library.get("source_document_ids", []))
+        dimension_ids = [
+            str(item.get("dimension_id"))
+            for item in library.get("dimensions", [])
+            if item.get("dimension_id")
+        ]
+        required_dimension = dimension_ids[:1]
+        capability_ids = [
+            str(item.get("capability_id"))
+            for item in library.get("capability_requirements", [])
+            if item.get("capability_id")
+        ]
+        required_capabilities = capability_ids[:1] or ["industry_news.search"]
+
+        def theme(theme_id: str, name: str, aliases: List[str]) -> Dict[str, Any]:
+            chapter_names = [
+                "研究边界与核心结论",
+                "行业基础与市场结构",
+                "供需、价格与周期机制",
+                "技术演进与需求场景",
+                "竞争格局与产业链映射",
+                "情景展望、风险与行动建议",
+            ]
+            return {
+                "theme_id": theme_id,
+                "name": name,
+                "description": f"围绕{name}形成完整、可审计的行业研究报告。",
+                "aliases": aliases,
+                "use_when": [f"用户明确关注{name}", "用户选择该报告方向"],
+                "source_document_ids": source_document_ids,
+                "default_title": f"存储行业{name}深度报告",
+                "target_readers": ["行业研究人员", "经营与投资决策者"],
+                "decision_questions": [
+                    "当前行业最重要的状态和变化是什么？",
+                    "变化通过哪些机制影响供需、竞争与盈利？",
+                    "哪些情景会改变结论，决策上应关注什么？",
+                ],
+                "required_capabilities": required_capabilities,
+                "optional_capabilities": capability_ids[1:],
+                "outline": [
+                    {
+                        "chapter_id": f"{theme_id}-chapter-{index}",
+                        "title": chapter_name,
+                        "objective": f"完成{chapter_name}的事实、机制和判断闭环。",
+                        "required_dimensions": required_dimension,
+                        "questions": [f"{chapter_name}需要回答哪些决策问题？"],
+                        "evidence_requirements": ["至少提供一项带口径和时点的证据"],
+                        "analysis_methods": ["按事实、比较、机制、判断和限定条件展开"],
+                        "required_outputs": ["形成明确结论和对后续章节的衔接"],
+                        "writing_requirements": ["避免资料堆砌，先给证据再给判断"],
+                    }
+                    for index, chapter_name in enumerate(chapter_names, 1)
+                ],
+                "narrative_flow": [
+                    "先界定范围和问题",
+                    "再用数据建立事实基础",
+                    "随后解释机制并映射竞争与产业链",
+                    "最后给出情景、风险和行动建议",
+                ],
+                "quality_gates": {
+                    "reference_length_stats": {
+                        "source_count": max(1, len(source_document_ids)),
+                        "min_chars": 28000,
+                        "median_chars": 35000,
+                        "max_chars": 48000,
+                        "min_pages": 27,
+                        "median_pages": 44,
+                        "max_pages": 82,
+                    },
+                    "target_length_chars": "21000—30000字（中文有效正文）",
+                    "target_length_min_chars": 21000,
+                    "target_length_max_chars": 30000,
+                    "target_length_basis": (
+                        "依据同主题来源报告正文字符数与页数中位数折算"
+                    ),
+                    "minimum_chapters": 6,
+                    "minimum_quantitative_exhibits": 4,
+                    "minimum_tables": 3,
+                    "minimum_source_items": 5,
+                    "required_final_sections": ["风险提示", "数据来源与口径"],
+                },
+            }
+
+        return {
+            "schema_version": "1.0",
+            "clarification_prompt": (
+                "用户未说明报告方向时，先请其在主题选项中选择，再进入取数和写作。"
+            ),
+            "themes": [
+                theme(
+                    "cycle-investment",
+                    "周期供需与投资价值",
+                    ["周期", "供需", "价格", "投资"],
+                ),
+                theme(
+                    "technology-growth",
+                    "技术演进与需求成长",
+                    ["技术", "人工智能", "高带宽内存", "市场空间"],
+                ),
+            ],
+        }
