@@ -147,6 +147,35 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "report_chart_build",
+            "description": "实现 report_chart.compose；生成安全的标准报告图表。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "chart_id": {"type": "string"},
+                    "chart_type": {"type": "string"},
+                    "title": {"type": "string"},
+                    "categories_json": {"type": "string"},
+                    "series_json": {"type": "string"},
+                    "source_refs_json": {"type": "string"},
+                    "insight": {"type": "string"},
+                },
+                "required": [
+                    "chart_id",
+                    "chart_type",
+                    "title",
+                    "categories_json",
+                    "series_json",
+                    "source_refs_json",
+                    "insight",
+                ],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 
@@ -158,6 +187,7 @@ TOOL_FUNCTIONS = {
         "market_data_series",
         "company_filings_search",
         "calculation_evaluate",
+        "report_chart_build",
     )
 }
 
@@ -198,6 +228,18 @@ def _offline_chat() -> dict:
             (
                 "calculation_evaluate",
                 {"expression": "112.4 / 100 - 1", "precision": 4},
+            ),
+            (
+                "report_chart_build",
+                {
+                    "chart_id": "dram-price-trend",
+                    "chart_type": "line",
+                    "title": "DRAM合约价指数走势",
+                    "categories_json": '["2025Q1","2026Q2"]',
+                    "series_json": '[{"name":"DRAM","data":[100,112.4]}]',
+                    "source_refs_json": '[{"label":"存储行业指标库","as_of_date":"2026-06-30","scope":"全球DRAM合约价指数"}]',
+                    "insight": "DRAM价格指数较基期回升。",
+                },
             ),
         )
         return {
@@ -294,7 +336,7 @@ def main() -> None:
             "content": (
                 "请生成一份 800 至 1200 字、可直接展示的中文存储行业报告，信息截止日为"
                 "2026-06-30，聚焦 DRAM 周期、库存和 HBM。必须调用新闻、指标快照、"
-                "时间序列、厂商披露和计算这五类工具，只输出最终报告。"
+                "时间序列、厂商披露、计算和图表这六类工具，只输出最终报告。"
             ),
         },
     ]
@@ -308,6 +350,7 @@ def main() -> None:
                 "market_data_series",
                 "company_filings_search",
                 "calculation_evaluate",
+                "report_chart_build",
             }
             - set(called_tools)
         )
@@ -357,6 +400,7 @@ def main() -> None:
         "market_data_series",
         "company_filings_search",
         "calculation_evaluate",
+        "report_chart_build",
     }
     missing_tools = required_data_tools - set(called_tools)
     if missing_tools:

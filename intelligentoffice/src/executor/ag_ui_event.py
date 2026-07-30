@@ -219,6 +219,23 @@ class CustomEvent(AgUiEvent):
         super().__init__("CUSTOM", data={"name": name, "value": value})
 
     @classmethod
+    def industry_report_chart(
+        cls,
+        message_id: str,
+        contract: str,
+        chart: Dict[str, Any],
+    ) -> "CustomEvent":
+        """发送受限图表协议；前端将白名单字段转换为 ECharts option。"""
+        return cls(
+            name="industry_report_chart",
+            value={
+                "messageId": message_id,
+                "contract": contract,
+                "chart": chart,
+            },
+        )
+
+    @classmethod
     def custom_graph(cls, message_id: str, graph_id: int, graph_title: str, graph_type: str = "", parameters: Optional[Dict[str, Any]] = None) -> "CustomEvent":
         """
         CUSTOM 事件 - 发送图表数据到前端
@@ -239,5 +256,4 @@ class CustomEvent(AgUiEvent):
             "graphType": graph_type,
             "parameters": parameters
         })
-
 

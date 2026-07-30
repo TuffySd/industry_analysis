@@ -63,6 +63,32 @@ class MCPTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "error")
 
+    def test_chart_builder_returns_standard_render_block(self):
+        server = MockMCPServer(
+            self.registry, self.fixtures, self.scenarios, scenario="happy-path"
+        )
+        result = server.call_tool(
+            "report_chart_build",
+            {
+                "chart_id": "price-trend",
+                "chart_type": "line",
+                "title": "Price trend",
+                "categories_json": '["Q1","Q2"]',
+                "series_json": '[{"name":"Index","data":[100,108]}]',
+                "source_refs_json": (
+                    '[{"label":"Fixture","as_of_date":"2026-06-30",'
+                    '"scope":"Global DRAM index"}]'
+                ),
+                "insight": "Prices increased.",
+            },
+        )
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(
+            result["data"]["chart"]["schema_version"],
+            "industry-report-chart/v1",
+        )
+        self.assertIn("```industry-chart", result["data"]["markdown_block"])
+
     def test_production_router_rejects_mock_observations(self):
         mock = MockMCPServer(
             self.registry, self.fixtures, self.scenarios, scenario="happy-path"

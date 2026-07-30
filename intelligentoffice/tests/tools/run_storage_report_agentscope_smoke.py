@@ -34,6 +34,7 @@ REQUIRED_DATA_TOOLS = {
     "market_data_series",
     "company_filings_search",
     "calculation_evaluate",
+    "report_chart_build",
 }
 
 
@@ -57,7 +58,7 @@ async def main() -> None:
             (
                 "请生成一份 800 至 1200 字、可直接展示的中文存储行业报告，"
                 "信息截止日为 2026-06-30，聚焦 DRAM 周期、库存和 HBM。"
-                "必须使用新闻、指标快照、时间序列、厂商披露和计算工具，"
+                "必须使用新闻、指标快照、时间序列、厂商披露、计算和图表工具，"
                 "只输出最终报告，不输出工具调用或执行过程。"
             ),
             "user",

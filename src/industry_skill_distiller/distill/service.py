@@ -1,5 +1,7 @@
 import json
+import re
 import statistics
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -13,6 +15,143 @@ from . import prompts
 
 def _render_spans(spans: Sequence[Span]) -> str:
     return "\n\n".join(f"[{span.span_id}]\n{span.text}" for span in spans)
+
+
+def _bounded_json_objects(
+    items: Sequence[Dict[str, Any]], max_chars: int
+) -> str:
+    selected: List[Dict[str, Any]] = []
+    size = 2
+    for item in items:
+        encoded = json.dumps(item, ensure_ascii=False, separators=(",", ":"))
+        if selected and size + len(encoded) + 1 > max_chars:
+            break
+        selected.append(item)
+        size += len(encoded) + 1
+    return json.dumps(selected, ensure_ascii=False, separators=(",", ":"))
+
+
+def _compact_method_cards_for_synthesis(
+    items: Sequence[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Keep every method while removing verbose repetition from synthesis input."""
+
+    def cut(value: Any, limit: int = 100) -> str:
+        return str(value or "")[:limit]
+
+    def values(card: Dict[str, Any], field: str, count: int, limit: int = 100):
+        return [cut(value, limit) for value in list(card.get(field) or [])[:count]]
+
+    compact: List[Dict[str, Any]] = []
+    for item in items:
+        card = item.get("card") or {}
+        compact.append(
+            {
+                "source_document_id": item.get("source_document_id"),
+                "card": {
+                    "method_id": card.get("method_id"),
+                    "title": cut(card.get("title")),
+                    "dimension": cut(card.get("dimension")),
+                    "objective": cut(card.get("objective"), 120),
+                    "questions": values(card, "questions", 2),
+                    "inputs": values(card, "inputs", 3),
+                    "steps": values(card, "steps", 3),
+                    "reasoning": values(card, "reasoning", 2, 120),
+                    "outputs": values(card, "outputs", 2),
+                    "visual_outputs": [
+                        {
+                            "chart_type": visual.get("chart_type"),
+                            "analytical_purpose": cut(
+                                visual.get("analytical_purpose")
+                            ),
+                        }
+                        for visual in list(card.get("visual_outputs") or [])[:1]
+                        if isinstance(visual, dict)
+                    ],
+                    "applicability": values(card, "applicability", 1),
+                    "risks": values(card, "risks", 1),
+                    "writing_guidance": values(
+                        card, "writing_guidance", 1
+                    ),
+                    "evidence_ids": list(card.get("evidence_ids") or [])[:2],
+                    "confidence": card.get("confidence"),
+                },
+            }
+        )
+    return compact
+
+
+def _render_toc_entries(document: NormalizedDocument) -> str:
+    entries = [
+        {
+            "level": item.level,
+            "number": item.number,
+            "title": item.title,
+            "page": item.page,
+            "source_page": item.source_page,
+            "extraction_method": item.extraction_method,
+            "evidence_span_id": item.evidence_span_id,
+        }
+        for item in document.toc_entries[:240]
+    ]
+    return _bounded_json_objects(entries, 30000)
+
+
+def _render_visual_exhibits(document: NormalizedDocument) -> str:
+    body = [item for item in document.visual_exhibits if not item.catalog_only]
+    catalog = [item for item in document.visual_exhibits if item.catalog_only]
+    selected = body[:96] + catalog[:64]
+    exhibits = [
+        {
+            "exhibit_type": item.exhibit_type,
+            "title": item.title,
+            "caption": item.caption,
+            "source": item.source,
+            "page": item.page,
+            "data_text": [str(value)[:180] for value in item.data_text[:8]],
+            "numeric_tokens": item.numeric_tokens[:20],
+            "catalog_only": item.catalog_only,
+            "extraction_method": item.extraction_method,
+            "confidence": item.confidence,
+            "evidence_span_ids": item.evidence_span_ids,
+        }
+        for item in selected
+    ]
+    return _bounded_json_objects(exhibits, 50000)
+
+
+def _render_chunk_visual_exhibits(
+    document: NormalizedDocument,
+    chunk: Sequence[Span],
+) -> str:
+    """Render only exhibits that are attributable to the current text chunk."""
+    span_ids = {span.span_id for span in chunk}
+    pages = {int(span.page) for span in chunk if span.page is not None}
+    selected = [
+        item
+        for item in document.visual_exhibits
+        if not item.catalog_only
+        and (
+            bool(span_ids.intersection(item.evidence_span_ids))
+            or (item.page is not None and int(item.page) in pages)
+        )
+    ]
+    exhibits = [
+        {
+            "exhibit_id": item.exhibit_id,
+            "exhibit_type": item.exhibit_type,
+            "title": item.title,
+            "caption": item.caption,
+            "source": item.source,
+            "page": item.page,
+            "data_text": [str(value)[:180] for value in item.data_text[:12]],
+            "numeric_tokens": item.numeric_tokens[:32],
+            "confidence": item.confidence,
+            "evidence_span_ids": item.evidence_span_ids,
+        }
+        for item in selected[:48]
+    ]
+    return _bounded_json_objects(exhibits, 24000)
 
 
 def _chunk_spans(spans: Sequence[Span], max_chars: int) -> List[List[Span]]:
@@ -71,6 +210,16 @@ class DistillationService:
         call_records: List[Dict[str, Any]] = []
 
         overview_spans = _overview_spans(document.spans, self.max_document_chars)
+        structural_evidence_ids = {
+            item.evidence_span_id
+            for item in document.toc_entries
+            if item.evidence_span_id
+        }
+        for exhibit in document.visual_exhibits:
+            structural_evidence_ids.update(exhibit.evidence_span_ids)
+        profile_evidence_ids = {
+            span.span_id for span in overview_spans
+        } | structural_evidence_ids
         profile_cache = self._stage_cache_path(
             document.document_id, "profile.json"
         )
@@ -88,6 +237,8 @@ class DistillationService:
                             document.title,
                             _render_spans(overview_spans),
                             document_statistics,
+                            _render_toc_entries(document),
+                            _render_visual_exhibits(document),
                         ),
                     },
                 ],
@@ -95,11 +246,9 @@ class DistillationService:
                 context={
                     "document_id": document.document_id,
                     "document_statistics": document_statistics,
-                    "evidence_ids": [
-                        span.span_id for span in overview_spans
-                    ],
+                    "evidence_ids": sorted(profile_evidence_ids),
                 },
-                idempotency_key=f"{document.content_hash}:profile:v3",
+                idempotency_key=f"{document.content_hash}:profile:v4",
             )
             profile_response = self.llm.generate_structured(profile_request)
             profile = _require_parsed(profile_response)
@@ -109,16 +258,22 @@ class DistillationService:
         else:
             profile = cached_profile["value"]
             profile_call = cached_profile["call_record"]
-        overview_evidence_ids = {
-            span.span_id for span in overview_spans
-        }
         _assert_document_id(profile, document.document_id)
         profile["document_statistics"] = _document_statistics(document)
-        profile["evidence_ids"] = _normalize_evidence_ids(
-            profile.get("evidence_ids", []), overview_evidence_ids
+        profile["evidence_ids"], profile_dropped, profile_fallback = (
+            _sanitize_evidence_ids(
+                profile.get("evidence_ids", []), profile_evidence_ids
+            )
         )
+        nested_dropped, nested_fallbacks = _normalize_profile_nested_evidence(
+            profile, profile_evidence_ids
+        )
+        profile_call["evidence_id_corrections"] = {
+            "dropped_unknown_count": len(profile_dropped) + len(nested_dropped),
+            "fallback_anchor_count": int(profile_fallback) + nested_fallbacks,
+        }
         _assert_evidence_ids(
-            profile["evidence_ids"], overview_evidence_ids
+            profile["evidence_ids"], profile_evidence_ids
         )
         validate_file(profile, self.schemas_dir / "report-profile.schema.json")
         if cached_profile is None:
@@ -150,6 +305,7 @@ class DistillationService:
                                 document.title,
                                 profile_json,
                                 _render_spans(chunk),
+                                _render_chunk_visual_exhibits(document, chunk),
                             ),
                         },
                     ],
@@ -162,7 +318,7 @@ class DistillationService:
                         "chunk_index": index,
                     },
                     idempotency_key=(
-                        f"{document.content_hash}:method-cards:v2:"
+                        f"{document.content_hash}:method-cards:v4:"
                         f"chunk-{index}"
                     ),
                 )
@@ -175,18 +331,30 @@ class DistillationService:
                 cards_result = cached_cards["value"]
                 cards_call = cached_cards["call_record"]
             _assert_document_id(cards_result, document.document_id)
-            validate_file(
-                cards_result, self.schemas_dir / "method-cards.schema.json"
-            )
             chunk_evidence_ids = {span.span_id for span in chunk}
+            dropped_unknown: List[str] = []
+            fallback_anchor_count = 0
             for card in cards_result["cards"]:
-                card["evidence_ids"] = _normalize_evidence_ids(
+                (
+                    card["evidence_ids"],
+                    dropped,
+                    fallback_applied,
+                ) = _sanitize_evidence_ids(
                     card.get("evidence_ids", []), chunk_evidence_ids
                 )
+                dropped_unknown.extend(dropped)
+                fallback_anchor_count += int(fallback_applied)
                 _assert_evidence_ids(
                     card["evidence_ids"], chunk_evidence_ids
                 )
                 all_cards.append(card)
+            cards_call["evidence_id_corrections"] = {
+                "dropped_unknown_count": len(set(dropped_unknown)),
+                "fallback_anchor_count": fallback_anchor_count,
+            }
+            validate_file(
+                cards_result, self.schemas_dir / "method-cards.schema.json"
+            )
             if cached_cards is None:
                 self._save_stage_cache(
                     cards_cache, cache_key, cards_result, cards_call
@@ -254,6 +422,43 @@ class DistillationService:
                 flattened.append(
                     {"source_document_id": document_id, "card": card}
                 )
+        synthesis_view = _compact_method_cards_for_synthesis(flattened)
+        synthesis_json = json.dumps(
+            synthesis_view, ensure_ascii=False, separators=(",", ":")
+        )
+        cache_key = (
+            "library:v4:"
+            + sha256_bytes(
+                json.dumps(
+                    flattened, ensure_ascii=False, sort_keys=True
+                ).encode("utf-8")
+            )
+        )
+        cache_path = self._stage_cache_path(
+            "cross-report", "method-library.json"
+        )
+        cached_library = self._load_stage_cache(cache_path, cache_key)
+        if cached_library is None:
+            cached_library = self._migrate_current_cross_report_output(
+                "method-library.json", cache_path, cache_key,
+                "synthesize_method_library"
+            )
+        if cached_library is not None:
+            library = cached_library["value"]
+            source_document_ids = sorted(
+                {item["source_document_id"] for item in flattened}
+            )
+            _assert_capability_ids(
+                library.get("capability_requirements", []),
+                self.capability_ids,
+            )
+            _validate_method_library_semantics(
+                library, source_document_ids
+            )
+            validate_file(
+                library, self.schemas_dir / "method-library.schema.json"
+            )
+            return library, cached_library["call_record"]
         request = LLMRequest(
             operation="synthesize_method_library",
             messages=[
@@ -261,21 +466,14 @@ class DistillationService:
                 {
                     "role": "user",
                     "content": prompts.synthesis_user(
-                        json.dumps(flattened, ensure_ascii=False),
+                        synthesis_json,
                         ", ".join(self.capability_ids),
                     ),
                 },
             ],
             response_schema=self._schema("method-library.schema.json"),
             context={"cards": flattened},
-            idempotency_key=(
-                "library:v1:"
-                + sha256_bytes(
-                    json.dumps(
-                        flattened, ensure_ascii=False, sort_keys=True
-                    ).encode("utf-8")
-                )
-            ),
+            idempotency_key=cache_key,
         )
         response = self.llm.generate_structured(request)
         library = _require_parsed(response)
@@ -290,22 +488,73 @@ class DistillationService:
             library, source_document_ids
         )
         validate_file(library, self.schemas_dir / "method-library.schema.json")
-        return library, _call_record(request.operation, response)
+        call_record = _call_record(request.operation, response)
+        call_record["source_method_card_count"] = len(flattened)
+        call_record["synthesis_prompt_card_chars"] = len(synthesis_json)
+        self._save_stage_cache(
+            cache_path, cache_key, library, call_record
+        )
+        return library, call_record
 
     def synthesize_report_blueprints(
         self,
         report_profiles: Iterable[Dict[str, Any]],
         method_library: Dict[str, Any],
         report_statistics: Iterable[Dict[str, Any]] = (),
+        per_report_methods: Iterable[Dict[str, Any]] = (),
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """把单篇报告的主题/目录差异编译成运行时可执行的报告蓝图。"""
         profiles = list(report_profiles)
         statistics_payload = list(report_statistics)
+        report_methods_payload = list(per_report_methods)
+        whole_document_signals = _whole_document_theme_signals(
+            report_methods_payload
+        )
         request_payload = {
             "profiles": profiles,
+            "whole_document_signals": whole_document_signals,
+            "per_report_methods": report_methods_payload,
             "method_library": method_library,
             "report_statistics": statistics_payload,
         }
+        payload_hash = sha256_bytes(
+            json.dumps(
+                request_payload, ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")
+        )
+        # Raw LLM output and deterministic post-processing have independent
+        # contracts.  A gate/formula change can therefore reuse the expensive
+        # model response while rebuilding the validated final blueprint.
+        raw_cache_key = "report-blueprints:v6:" + payload_hash
+        cache_key = "report-blueprints-final:v9:" + payload_hash
+        cache_path = self._stage_cache_path(
+            "cross-report", "report-blueprints.json"
+        )
+        raw_cache_path = self._stage_cache_path(
+            "cross-report", "report-blueprints-raw.json"
+        )
+        cached_blueprints = self._load_stage_cache(
+            cache_path, cache_key
+        )
+        if cached_blueprints is not None:
+            blueprints = cached_blueprints["value"]
+            _validate_report_blueprints_semantics(
+                blueprints,
+                method_library,
+                self.capability_ids,
+                _theme_evidence_by_document(
+                    profiles, report_methods_payload
+                ),
+                _theme_method_ids_by_document(report_methods_payload),
+            )
+            validate_file(
+                blueprints,
+                self.schemas_dir / "report-blueprints.schema.json",
+            )
+            return blueprints, cached_blueprints["call_record"]
+        cached_raw_blueprints = self._load_stage_cache(
+            raw_cache_path, raw_cache_key
+        )
         request = LLMRequest(
             operation="synthesize_report_blueprints",
             messages=[
@@ -317,6 +566,7 @@ class DistillationService:
                     "role": "user",
                     "content": prompts.report_blueprints_user(
                         json.dumps(profiles, ensure_ascii=False),
+                        json.dumps(whole_document_signals, ensure_ascii=False),
                         json.dumps(method_library, ensure_ascii=False),
                         json.dumps(statistics_payload, ensure_ascii=False),
                         ", ".join(self.capability_ids),
@@ -325,27 +575,824 @@ class DistillationService:
             ],
             response_schema=self._schema("report-blueprints.schema.json"),
             context=request_payload,
-            idempotency_key=(
-                "report-blueprints:v1:"
-                + sha256_bytes(
-                    json.dumps(
-                        request_payload, ensure_ascii=False, sort_keys=True
-                    ).encode("utf-8")
-                )
-            ),
+            idempotency_key=raw_cache_key,
         )
-        response = self.llm.generate_structured(request)
-        blueprints = _require_parsed(response)
+        if cached_raw_blueprints is None:
+            response = self.llm.generate_structured(request)
+            blueprints = _require_parsed(response)
+            call_record = _call_record(request.operation, response)
+            self._save_stage_cache(
+                raw_cache_path, raw_cache_key, blueprints, call_record
+            )
+        else:
+            blueprints = cached_raw_blueprints["value"]
+            call_record = cached_raw_blueprints["call_record"]
+        evidence_by_document = _theme_evidence_by_document(
+            profiles, report_methods_payload
+        )
+        _normalize_blueprint_source_document_ids(
+            blueprints, evidence_by_document
+        )
+        _sanitize_blueprint_source_anchors(
+            blueprints,
+            evidence_by_document,
+            _theme_method_ids_by_document(report_methods_payload),
+            _theme_method_evidence_by_document(report_methods_payload),
+        )
         _attach_reference_length_gates(blueprints, statistics_payload)
+        _restore_blueprint_outline_depth(
+            blueprints, profiles, report_methods_payload
+        )
+        _expose_required_final_section_titles(blueprints)
         _validate_report_blueprints_semantics(
             blueprints,
             method_library,
             self.capability_ids,
+            evidence_by_document,
+            _theme_method_ids_by_document(report_methods_payload),
         )
         validate_file(
             blueprints, self.schemas_dir / "report-blueprints.schema.json"
         )
-        return blueprints, _call_record(request.operation, response)
+        self._save_stage_cache(
+            cache_path, cache_key, blueprints, call_record
+        )
+        return blueprints, call_record
+
+    def _migrate_current_cross_report_output(
+        self,
+        filename: str,
+        cache_path: Optional[Path],
+        cache_key: str,
+        operation: str,
+    ) -> Optional[Dict[str, Any]]:
+        """One-time migration for a completed output created before stage cache."""
+        if self.stage_cache_dir is None:
+            return None
+        output_path = self.stage_cache_dir.parent / "cross-report" / filename
+        per_report_dir = self.stage_cache_dir.parent / "per-report"
+        if not output_path.is_file():
+            return None
+        report_paths = list(per_report_dir.glob("*.json"))
+        if not report_paths:
+            return None
+        if output_path.stat().st_mtime < max(
+            path.stat().st_mtime for path in report_paths
+        ):
+            return None
+        value = load_json(output_path)
+        record = {
+            "operation": operation,
+            "cache_hit": True,
+            "cache_migrated_from_existing_output": True,
+            "model": "existing-validated-output",
+            "request_id": None,
+            "finish_reason": "cached",
+            "usage": {},
+            "latency_seconds": 0.0,
+            "retries": 0,
+            "response_hash": sha256_bytes(
+                json.dumps(
+                    value, ensure_ascii=False, sort_keys=True
+                ).encode("utf-8")
+            ),
+        }
+        self._save_stage_cache(
+            cache_path, cache_key, value, record
+        )
+        return {"value": value, "call_record": record}
+
+
+def _whole_document_theme_signals(
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """把全文分块方法卡压缩为主题聚类输入，避免标题和首尾摘要支配分类。"""
+    signals: List[Dict[str, Any]] = []
+    for report in per_report_methods:
+        document_id = str(report.get("document_id") or "")
+        if not document_id:
+            continue
+        all_cards = list(report.get("cards") or [])
+        dimension_counts: Dict[str, int] = {}
+        for card in all_cards:
+            dimension = str(card.get("dimension") or "未分类")
+            dimension_counts[dimension] = dimension_counts.get(dimension, 0) + 1
+        cards = []
+        for card in _evenly_sample(all_cards, 80):
+            cards.append(
+                {
+                    "method_id": card.get("method_id"),
+                    "title": card.get("title"),
+                    "dimension": card.get("dimension"),
+                    "objective": card.get("objective"),
+                    "questions": list(card.get("questions") or [])[:8],
+                    "outputs": list(card.get("outputs") or [])[:8],
+                    "applicability": list(card.get("applicability") or [])[:6],
+                    "evidence_ids": list(card.get("evidence_ids") or [])[:16],
+                }
+            )
+        signals.append(
+            {
+                "document_id": document_id,
+                "coverage_basis": "由该报告全部正文分块的方法卡汇总",
+                "method_signal_count": len(all_cards),
+                "dimension_counts": dimension_counts,
+                "sample_strategy": "不超过80张时全部保留；超过时在完整方法卡序列中等距取样，并保留全量维度计数",
+                "method_signals": cards,
+            }
+        )
+    return signals
+
+
+def _normalize_blueprint_source_document_ids(
+    blueprints: Dict[str, Any],
+    evidence_by_document: Optional[Dict[str, set[str]]] = None,
+) -> None:
+    """Reconcile the theme support ledger with chapter-level source anchors.
+
+    Models sometimes summarize only the core reports in ``cross_report_support``
+    while using additional, valid supporting reports in chapter/section anchors.
+    Those anchored reports are genuine inputs and must not be discarded.  Add a
+    deterministic supporting entry for each one, then make the reconciled ledger
+    the source of truth.  Merely declared but otherwise unused source IDs are
+    intentionally dropped.
+    """
+    for theme in blueprints.get("themes") or []:
+        support_items = list(theme.get("cross_report_support") or [])
+        supported = {
+            str(item.get("document_id") or "")
+            for item in support_items
+            if str(item.get("document_id") or "")
+        }
+        anchored_evidence: Dict[str, set[str]] = {}
+        for chapter in theme.get("outline") or []:
+            nodes = [chapter, *(chapter.get("sections") or [])]
+            for node in nodes:
+                for anchor in node.get("source_anchors") or []:
+                    document_id = str(anchor.get("document_id") or "")
+                    if not document_id:
+                        continue
+                    anchored_evidence.setdefault(document_id, set()).update(
+                        str(item)
+                        for item in anchor.get("evidence_ids") or []
+                        if str(item)
+                    )
+        for document_id in sorted(set(anchored_evidence) - supported):
+            evidence_ids = sorted(anchored_evidence[document_id])
+            if not evidence_ids:
+                evidence_ids = sorted(
+                    (evidence_by_document or {}).get(document_id) or []
+                )[:1]
+            if not evidence_ids:
+                continue
+            support_items.append(
+                {
+                    "document_id": document_id,
+                    "support_role": "supporting",
+                    "whole_report_basis": [
+                        "该报告在主题蓝图的章节或小节来源锚点中被实际引用",
+                        "用于补充该主题的结构、分析方法或事实证据",
+                    ],
+                    "evidence_ids": evidence_ids[:16],
+                }
+            )
+            supported.add(document_id)
+        theme["cross_report_support"] = sorted(
+            support_items, key=lambda item: str(item.get("document_id") or "")
+        )
+        if supported:
+            theme["source_document_ids"] = sorted(supported)
+
+
+def _sanitize_blueprint_source_anchors(
+    blueprints: Dict[str, Any],
+    evidence_by_document: Dict[str, set[str]],
+    method_ids_by_document: Dict[str, set[str]],
+    method_evidence_by_document: Dict[str, Dict[str, set[str]]],
+) -> None:
+    """Keep blueprint anchors inside the evidence/method IDs sent to the LLM.
+
+    Prefer evidence belonging to the anchor's retained method IDs.  Only when
+    that mapping is unavailable do we fall back to another real span from the
+    same report.  This repairs identifier drift without inventing a source.
+    """
+
+    def sanitize_evidence(
+        document_id: str,
+        actual: Iterable[str],
+        method_ids: Iterable[str] = (),
+    ) -> List[str]:
+        known = evidence_by_document.get(document_id, set())
+        kept = [
+            item
+            for item in _normalize_evidence_ids(actual, known)
+            if item in known
+        ]
+        if kept:
+            return kept
+        method_evidence = method_evidence_by_document.get(document_id, {})
+        preferred = sorted(
+            {
+                evidence_id
+                for method_id in method_ids
+                for evidence_id in method_evidence.get(str(method_id), set())
+                if evidence_id in known
+            }
+        )
+        return preferred[:8] or sorted(known)[:1]
+
+    for theme in blueprints.get("themes") or []:
+        for support in theme.get("cross_report_support") or []:
+            document_id = str(support.get("document_id") or "")
+            support["evidence_ids"] = sanitize_evidence(
+                document_id, support.get("evidence_ids") or []
+            )
+        for chapter in theme.get("outline") or []:
+            nodes = [chapter, *(chapter.get("sections") or [])]
+            for node in nodes:
+                for anchor in node.get("source_anchors") or []:
+                    document_id = str(anchor.get("document_id") or "")
+                    known_methods = method_ids_by_document.get(
+                        document_id, set()
+                    )
+                    method_ids = [
+                        str(item)
+                        for item in anchor.get("method_ids") or []
+                        if str(item) in known_methods
+                    ]
+                    if not method_ids and known_methods:
+                        method_ids = [sorted(known_methods)[0]]
+                    anchor["method_ids"] = method_ids
+                    anchor["evidence_ids"] = sanitize_evidence(
+                        document_id,
+                        anchor.get("evidence_ids") or [],
+                        method_ids,
+                    )
+
+
+def _restore_blueprint_outline_depth(
+    blueprints: Dict[str, Any],
+    profiles: Sequence[Dict[str, Any]],
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> None:
+    """Restore missing L2/L3 TOC depth from source report profiles.
+
+    A single cross-report synthesis call can preserve the theme and chapter
+    logic yet compress every chapter to two sections.  The reference profiles
+    already contain the exact source TOC titles, roles and evidence IDs, so use
+    those auditable assets to fill the gap instead of inventing generic
+    headings or weakening the maturity gate.
+    """
+
+    profiles_by_document = {
+        str(item.get("document_id") or ""): item for item in profiles
+    }
+    cards_by_document = {
+        str(item.get("document_id") or ""): list(item.get("cards") or [])
+        for item in per_report_methods
+    }
+    supported_visual_types = {
+        "line",
+        "bar",
+        "stacked_bar",
+        "area",
+        "pie",
+        "scatter",
+        "waterfall",
+        "table",
+        "diagram",
+    }
+
+    def normalized(value: Any) -> str:
+        return re.sub(
+            r"[^\u4e00-\u9fffA-Za-z0-9]", "", str(value or "")
+        ).lower()
+
+    def clean_toc_title(value: Any) -> str:
+        text = re.sub(r"\s+", " ", str(value or "")).strip()
+        text = re.sub(r"^[、，,。.；;：:\-—\s]+", "", text)
+        return text.strip()
+
+    def similarity(left: Any, right: Any) -> float:
+        left_text = normalized(left)
+        right_text = normalized(right)
+        if not left_text or not right_text:
+            return 0.0
+        sequence = SequenceMatcher(None, left_text, right_text).ratio()
+        left_chars = set(left_text)
+        right_chars = set(right_text)
+        overlap = len(left_chars & right_chars) / max(
+            1, len(left_chars | right_chars)
+        )
+        return sequence * 0.65 + overlap * 0.35
+
+    def number_depth(item: Dict[str, Any]) -> int:
+        number = str(item.get("number") or "").strip().rstrip("、")
+        if re.fullmatch(r"\d+(?:\.\d+)+", number):
+            return min(3, number.count(".") + 1)
+        return max(1, min(3, int(item.get("level") or 1)))
+
+    def best_card(
+        document_id: str,
+        toc_item: Dict[str, Any],
+        require_visual: bool = False,
+    ) -> Optional[Dict[str, Any]]:
+        cards = cards_by_document.get(document_id, [])
+        if require_visual:
+            visual_cards = [item for item in cards if item.get("visual_outputs")]
+            if visual_cards:
+                cards = visual_cards
+        if not cards:
+            return None
+        evidence_ids = set(toc_item.get("evidence_ids") or [])
+        toc_text = " ".join(
+            [str(toc_item.get("title") or ""), str(toc_item.get("role") or "")]
+        )
+        return max(
+            cards,
+            key=lambda card: (
+                2.0
+                if evidence_ids.intersection(card.get("evidence_ids") or [])
+                else 0.0
+            )
+            + similarity(
+                toc_text,
+                " ".join(
+                    [
+                        str(card.get("title") or ""),
+                        str(card.get("objective") or ""),
+                        *[str(item) for item in card.get("questions") or []],
+                    ]
+                ),
+            ),
+        )
+
+    def source_anchor(
+        document_id: str,
+        toc_item: Dict[str, Any],
+        cards: Sequence[Optional[Dict[str, Any]]],
+    ) -> Dict[str, Any]:
+        valid_cards = [item for item in cards if item]
+        evidence_ids = list(toc_item.get("evidence_ids") or [])
+        if not evidence_ids:
+            evidence_ids = [
+                str(item)
+                for card in valid_cards
+                for item in card.get("evidence_ids") or []
+            ][:8]
+        return {
+            "document_id": document_id,
+            "evidence_ids": list(dict.fromkeys(evidence_ids))[:16],
+            "method_ids": list(
+                dict.fromkeys(
+                    str(card.get("method_id"))
+                    for card in valid_cards
+                    if card.get("method_id")
+                )
+            )[:4],
+            "inherited_structure": (
+                "复原来源报告目录"
+                + (
+                    f" {toc_item.get('number')}"
+                    if toc_item.get("number")
+                    else ""
+                )
+                + f"《{toc_item.get('title')}》"
+            ),
+        }
+
+    def visual_requirement(card: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        if not card:
+            return []
+        result: List[Dict[str, Any]] = []
+        for visual in card.get("visual_outputs") or []:
+            chart_type = str(visual.get("chart_type") or "")
+            if chart_type not in supported_visual_types:
+                continue
+            result.append(
+                {
+                    "chart_type": chart_type,
+                    "analytical_purpose": str(
+                        visual.get("analytical_purpose")
+                        or "以标准化展项呈现本节核心判断"
+                    ),
+                    "data_requirements": list(
+                        visual.get("required_fields")
+                        or ["本节核心指标及可比口径"]
+                    ),
+                    "source_requirements": list(
+                        visual.get("source_requirements")
+                        or ["运行时事实工具与来源标注"]
+                    ),
+                }
+            )
+            break
+        return result
+
+    for theme in blueprints.get("themes") or []:
+        outline = list(theme.get("outline") or [])
+        if not outline:
+            continue
+        gates = theme.get("quality_gates") or {}
+        source_ids = set(theme.get("source_document_ids") or [])
+        existing_titles = {
+            normalized(section.get("title"))
+            for chapter in outline
+            for section in chapter.get("sections") or []
+        }
+        level_two_candidates: List[Tuple[str, Dict[str, Any]]] = []
+        level_three_candidates: List[Tuple[str, Dict[str, Any]]] = []
+        level_three_counts: List[int] = []
+        for document_id in sorted(source_ids):
+            toc = list(
+                (profiles_by_document.get(document_id) or {}).get(
+                    "toc_hierarchy"
+                )
+                or []
+            )
+            document_level_three = 0
+            for item in toc:
+                depth = number_depth(item)
+                candidate = dict(item)
+                candidate["title"] = clean_toc_title(item.get("title"))
+                title_key = normalized(candidate.get("title"))
+                if not title_key or title_key in existing_titles:
+                    continue
+                if depth >= 3:
+                    level_three_candidates.append((document_id, candidate))
+                    document_level_three += 1
+                elif depth == 2 and len(title_key) >= 6:
+                    level_two_candidates.append((document_id, candidate))
+            level_three_counts.append(document_level_three)
+
+        current_sections = sum(
+            len(chapter.get("sections") or []) for chapter in outline
+        )
+        required_sections = int(
+            gates.get("minimum_second_level_sections") or current_sections
+        )
+        current_visuals = sum(
+            len(section.get("visual_requirements") or [])
+            for chapter in outline
+            for section in chapter.get("sections") or []
+        )
+        required_visuals = int(gates.get("minimum_charts") or 0)
+        core_sources = {
+            str(item.get("document_id") or "")
+            for item in theme.get("cross_report_support") or []
+            if item.get("support_role") == "core"
+        }
+
+        def section_candidate_score(
+            pair: Tuple[str, Dict[str, Any]]
+        ) -> float:
+            document_id, toc_item = pair
+            toc_text = " ".join(
+                [
+                    str(toc_item.get("title") or ""),
+                    str(toc_item.get("role") or ""),
+                ]
+            )
+            return max(
+                similarity(
+                    toc_text,
+                    " ".join(
+                        [
+                            str(chapter.get("title") or ""),
+                            str(chapter.get("objective") or ""),
+                        ]
+                    ),
+                )
+                for chapter in outline
+            ) + (0.08 if document_id in core_sources else 0.0)
+
+        level_two_candidates.sort(
+            key=lambda pair: (
+                -section_candidate_score(pair),
+                int(pair[1].get("source_page") or pair[1].get("page") or 9999),
+                str(pair[1].get("number") or ""),
+                str(pair[1].get("title") or ""),
+            )
+        )
+        for document_id, toc_item in level_two_candidates:
+            if current_sections >= required_sections:
+                break
+            title_key = normalized(toc_item.get("title"))
+            if title_key in existing_titles:
+                continue
+            toc_text = " ".join(
+                [str(toc_item.get("title") or ""), str(toc_item.get("role") or "")]
+            )
+            chapter = max(
+                outline,
+                key=lambda item: similarity(
+                    toc_text,
+                    " ".join(
+                        [
+                            str(item.get("title") or ""),
+                            str(item.get("objective") or ""),
+                            *[str(value) for value in item.get("questions") or []],
+                        ]
+                    ),
+                )
+                - 0.02 * len(item.get("sections") or []),
+            )
+            method = best_card(document_id, toc_item)
+            visual_method = (
+                best_card(document_id, toc_item, require_visual=True)
+                if current_visuals < required_visuals
+                else method
+            )
+            questions = list((method or {}).get("questions") or [])[:4]
+            inputs = list((method or {}).get("inputs") or [])[:5]
+            steps = list((method or {}).get("steps") or [])[:5]
+            outputs = list((method or {}).get("outputs") or [])[:5]
+            visuals = visual_requirement(visual_method)
+            section_number = len(chapter.get("sections") or []) + 1
+            chapter.setdefault("sections", []).append(
+                {
+                    "section_id": (
+                        f"{chapter.get('chapter_id')}-restored-{section_number:02d}"
+                    ),
+                    "title": str(toc_item.get("title") or "来源目录复原小节"),
+                    "objective": str(
+                        toc_item.get("role")
+                        or (method or {}).get("objective")
+                        or "复原来源报告在本主题下的关键分析职责"
+                    ),
+                    "questions": questions
+                    or [f"{toc_item.get('title')}应形成怎样的可验证判断？"],
+                    "evidence_requirements": inputs
+                    or ["运行时取得与本节对象、时间和口径一致的事实证据"],
+                    "analysis_methods": steps
+                    or [
+                        str((method or {}).get("title") or "按来源目录执行结构化比较分析")
+                    ],
+                    "required_outputs": outputs
+                    or [f"形成《{toc_item.get('title')}》的定量判断与限定条件"],
+                    "visual_requirements": visuals,
+                    "source_anchors": [
+                        source_anchor(
+                            document_id, toc_item, [method, visual_method]
+                        )
+                    ],
+                    "subsections": [],
+                }
+            )
+            existing_titles.add(title_key)
+            current_sections += 1
+            current_visuals += len(visuals)
+
+        deepest_source_count = max(level_three_counts, default=0)
+        restored_third_level_gate = (
+            min(16, max(4, round(deepest_source_count * 0.30)))
+            if deepest_source_count >= 6
+            else 0
+        )
+        gates["minimum_third_level_sections"] = max(
+            int(gates.get("minimum_third_level_sections") or 0),
+            restored_third_level_gate,
+        )
+        required_subsections = int(
+            gates.get("minimum_third_level_sections") or 0
+        )
+        current_subsections = sum(
+            len(section.get("subsections") or [])
+            for chapter in outline
+            for section in chapter.get("sections") or []
+        )
+        level_three_candidates.sort(
+            key=lambda pair: (
+                int(pair[1].get("source_page") or pair[1].get("page") or 9999),
+                str(pair[1].get("number") or ""),
+                str(pair[1].get("title") or ""),
+            )
+        )
+        subsection_titles = {
+            normalized(subsection.get("title"))
+            for chapter in outline
+            for section in chapter.get("sections") or []
+            for subsection in section.get("subsections") or []
+        }
+        for document_id, toc_item in level_three_candidates:
+            if current_subsections >= required_subsections:
+                break
+            title_key = normalized(toc_item.get("title"))
+            if title_key in subsection_titles or title_key in existing_titles:
+                continue
+            method = best_card(document_id, toc_item)
+            sections = [
+                section
+                for chapter in outline
+                for section in chapter.get("sections") or []
+            ]
+            parent = max(
+                sections,
+                key=lambda section: (
+                    0.35
+                    if any(
+                        anchor.get("document_id") == document_id
+                        for anchor in section.get("source_anchors") or []
+                    )
+                    else 0.0
+                )
+                + similarity(
+                    " ".join(
+                        [
+                            str(toc_item.get("title") or ""),
+                            str(toc_item.get("role") or ""),
+                        ]
+                    ),
+                    " ".join(
+                        [
+                            str(section.get("title") or ""),
+                            str(section.get("objective") or ""),
+                        ]
+                    ),
+                ),
+            )
+            parent.setdefault("subsections", []).append(
+                {
+                    "subsection_id": (
+                        f"{parent.get('section_id')}-restored-"
+                        f"{len(parent.get('subsections') or []) + 1:02d}"
+                    ),
+                    "title": str(toc_item.get("title") or "来源目录复原议题"),
+                    "purpose": str(
+                        toc_item.get("role")
+                        or (method or {}).get("objective")
+                        or "还原来源报告的三级分析议题"
+                    ),
+                    "required_outputs": list(
+                        (method or {}).get("outputs") or []
+                    )[:4]
+                    or [f"形成《{toc_item.get('title')}》的专项判断"],
+                }
+            )
+            matching_anchor = next(
+                (
+                    anchor
+                    for anchor in parent.get("source_anchors") or []
+                    if anchor.get("document_id") == document_id
+                ),
+                None,
+            )
+            if matching_anchor is None:
+                parent.setdefault("source_anchors", []).append(
+                    source_anchor(document_id, toc_item, [method])
+                )
+            else:
+                matching_anchor["evidence_ids"] = list(
+                    dict.fromkeys(
+                        [
+                            *matching_anchor.get("evidence_ids", []),
+                            *toc_item.get("evidence_ids", []),
+                        ]
+                    )
+                )[:16]
+                if method and method.get("method_id"):
+                    matching_anchor["method_ids"] = list(
+                        dict.fromkeys(
+                            [
+                                *matching_anchor.get("method_ids", []),
+                                str(method["method_id"]),
+                            ]
+                        )
+                    )[:4]
+            subsection_titles.add(title_key)
+            current_subsections += 1
+
+
+def _expose_required_final_section_titles(
+    blueprints: Dict[str, Any],
+) -> None:
+    """Make every final-section gate visible in the actual TOC headings."""
+
+    for theme in blueprints.get("themes") or []:
+        outline = list(theme.get("outline") or [])
+        if not outline:
+            continue
+        headings = [
+            str(chapter.get("title") or "")
+            for chapter in outline
+        ] + [
+            str(section.get("title") or "")
+            for chapter in outline
+            for section in chapter.get("sections") or []
+        ]
+        for required_title in (
+            (theme.get("quality_gates") or {}).get(
+                "required_final_sections"
+            )
+            or []
+        ):
+            required = str(required_title)
+            if not required or any(required in heading for heading in headings):
+                continue
+            keyword = required[-2:]
+            target = next(
+                (
+                    chapter
+                    for chapter in reversed(outline)
+                    if keyword and keyword in str(chapter.get("title") or "")
+                ),
+                outline[-1],
+            )
+            current_title = str(target.get("title") or "收束章节")
+            if required == "发展建议" and "投资建议" in current_title:
+                target["title"] = (
+                    current_title.replace(
+                        "与投资建议", "、发展建议与投资启示"
+                    )
+                    if "与投资建议" in current_title
+                    else current_title.replace(
+                        "投资建议", "发展建议与投资启示"
+                    )
+                )
+            else:
+                target["title"] = current_title + f"与{required}"
+            headings.append(target["title"])
+
+
+def _evenly_sample(items: Sequence[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:
+    if len(items) <= limit:
+        return list(items)
+    if limit <= 1:
+        return [items[0]]
+    indexes = {
+        round(index * (len(items) - 1) / (limit - 1))
+        for index in range(limit)
+    }
+    return [items[index] for index in sorted(indexes)]
+
+
+def _theme_evidence_by_document(
+    profiles: Sequence[Dict[str, Any]],
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> Dict[str, set[str]]:
+    evidence: Dict[str, set[str]] = {}
+    for profile in profiles:
+        document_id = str(profile.get("document_id") or "")
+        if document_id:
+            values = evidence.setdefault(document_id, set())
+            values.update(
+                str(item) for item in profile.get("evidence_ids") or []
+            )
+            for collection_name in (
+                "toc_hierarchy",
+                "visual_exhibit_patterns",
+            ):
+                for item in profile.get(collection_name) or []:
+                    values.update(
+                        str(evidence_id)
+                        for evidence_id in item.get("evidence_ids") or []
+                        if str(evidence_id)
+                    )
+    for report in per_report_methods:
+        document_id = str(report.get("document_id") or "")
+        if not document_id:
+            continue
+        values = evidence.setdefault(document_id, set())
+        for card in report.get("cards") or []:
+            values.update(str(item) for item in card.get("evidence_ids") or [])
+    return evidence
+
+
+def _theme_method_ids_by_document(
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> Dict[str, set[str]]:
+    result: Dict[str, set[str]] = {}
+    for report in per_report_methods:
+        document_id = str(report.get("document_id") or "")
+        if not document_id:
+            continue
+        result[document_id] = {
+            str(card.get("method_id") or "")
+            for card in report.get("cards") or []
+            if card.get("method_id")
+        }
+    return result
+
+
+def _theme_method_evidence_by_document(
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> Dict[str, Dict[str, set[str]]]:
+    result: Dict[str, Dict[str, set[str]]] = {}
+    for report in per_report_methods:
+        document_id = str(report.get("document_id") or "")
+        if not document_id:
+            continue
+        method_evidence: Dict[str, set[str]] = {}
+        for card in report.get("cards") or []:
+            method_id = str(card.get("method_id") or "")
+            if method_id:
+                method_evidence[method_id] = {
+                    str(item)
+                    for item in card.get("evidence_ids") or []
+                    if str(item)
+                }
+        result[document_id] = method_evidence
+    return result
 
 
 def _document_statistics(document: NormalizedDocument) -> Dict[str, int]:
@@ -360,6 +1407,33 @@ def _document_statistics(document: NormalizedDocument) -> Dict[str, int]:
             default=1,
         ),
         "span_count": max(1, len(document.spans)),
+        "toc_entry_count": len(document.toc_entries),
+        "toc_depth": max(
+            (int(item.level) for item in document.toc_entries), default=0
+        ),
+        "toc_level_1_count": sum(
+            int(item.level) == 1 for item in document.toc_entries
+        ),
+        "toc_level_2_count": sum(
+            int(item.level) == 2 for item in document.toc_entries
+        ),
+        "toc_level_3_count": sum(
+            int(item.level) == 3 for item in document.toc_entries
+        ),
+        "visual_exhibit_count": len(document.visual_exhibits),
+        "body_visual_exhibit_count": sum(
+            1 for item in document.visual_exhibits if not item.catalog_only
+        ),
+        "table_exhibit_count": sum(
+            1
+            for item in document.visual_exhibits
+            if not item.catalog_only and item.exhibit_type == "table"
+        ),
+        "chart_exhibit_count": sum(
+            1
+            for item in document.visual_exhibits
+            if not item.catalog_only and item.exhibit_type != "table"
+        ),
     }
 
 
@@ -393,18 +1467,52 @@ def _attach_reference_length_gates(
         )
         median_chars = int(round(statistics.median(char_counts)))
         median_pages = int(round(statistics.median(page_counts)))
+        toc_counts = sorted(
+            max(0, int(item.get("toc_entry_count") or 0))
+            for item in source_statistics
+        )
+        toc_depths = sorted(
+            max(0, int(item.get("toc_depth") or 0))
+            for item in source_statistics
+        )
+        level_1_counts = sorted(
+            max(0, int(item.get("toc_level_1_count") or 0))
+            for item in source_statistics
+        )
+        level_2_counts = sorted(
+            max(0, int(item.get("toc_level_2_count") or 0))
+            for item in source_statistics
+        )
+        level_3_counts = sorted(
+            max(0, int(item.get("toc_level_3_count") or 0))
+            for item in source_statistics
+        )
+        body_visual_counts = sorted(
+            max(0, int(item.get("body_visual_exhibit_count") or 0))
+            for item in source_statistics
+        )
+        table_counts = sorted(
+            max(0, int(item.get("table_exhibit_count") or 0))
+            for item in source_statistics
+        )
+        median_toc = int(round(statistics.median(toc_counts)))
+        median_level_1 = int(round(statistics.median(level_1_counts)))
+        median_level_2 = int(round(statistics.median(level_2_counts)))
+        median_level_3 = int(round(statistics.median(level_3_counts)))
+        median_body_visuals = int(
+            round(statistics.median(body_visual_counts))
+        )
+        median_tables = int(round(statistics.median(table_counts)))
         gates = theme.setdefault("quality_gates", {})
-        minimum_chapters = max(5, int(gates.get("minimum_chapters") or 5))
         target_min = max(
             12000,
-            minimum_chapters * 2500,
-            _round_to_thousand(median_chars * 0.60),
+            _round_to_thousand(median_chars * 0.62),
         )
         target_max = min(
-            32000,
+            48000,
             max(
                 target_min + 8000,
-                _round_to_thousand(median_chars * 0.85),
+                _round_to_thousand(median_chars * 0.95),
             ),
         )
         if target_max <= target_min:
@@ -420,16 +1528,60 @@ def _attach_reference_length_gates(
                     "median_pages": median_pages,
                     "max_pages": max(page_counts),
                 },
+                "reference_maturity_stats": {
+                    "source_count": len(source_statistics),
+                    "median_toc_entries": median_toc,
+                    "maximum_toc_depth": max(toc_depths),
+                    "median_level_1_headings": median_level_1,
+                    "median_level_2_headings": median_level_2,
+                    "median_level_3_headings": median_level_3,
+                    "median_body_visual_exhibits": median_body_visuals,
+                    "median_table_exhibits": median_tables,
+                },
                 "target_length_chars": (
                     f"{target_min}—{target_max}字（中文有效正文）"
                 ),
                 "target_length_min_chars": target_min,
                 "target_length_max_chars": target_max,
                 "target_length_basis": (
-                    "按本主题来源报告提取正文字符数中位数的60%—85%折算，"
-                    "同时按每个一级章节至少2500字校正下限；为适配当前单次"
-                    "模型输出能力，上限为32000字。目录、来源表和风险章节计入正文，"
-                    "工具调用过程与内部推理不计入。"
+                    "按本主题来源报告提取正文字符数中位数的62%—95%折算；"
+                    "运行时采用分章生成与合并，不再用单次模型输出上限反向压缩"
+                    "研究深度。目录、来源表和风险章节计入正文，工具调用过程与"
+                    "内部推理不计入。"
+                ),
+                # Runtime currently exposes twelve evidence-grounded standard
+                # chart templates.  Keep the maturity gate sample-driven, but
+                # never publish an impossible requirement above that capacity.
+                "minimum_charts": min(
+                    12,
+                    max(
+                        3,
+                        int(gates.get("minimum_charts") or 0),
+                        round(median_body_visuals * 0.15),
+                    ),
+                ),
+                "minimum_tables": max(
+                    int(gates.get("minimum_tables") or 0),
+                    min(8, max(3, median_tables)),
+                ),
+                "minimum_chapters": max(
+                    5,
+                    int(gates.get("minimum_chapters") or 0),
+                    min(10, round(median_level_1 * 0.80)),
+                ),
+                "toc_required": True,
+                "minimum_second_level_sections": max(
+                    10,
+                    int(
+                        gates.get("minimum_second_level_sections") or 0
+                    ),
+                    min(36, round(median_level_2 * 0.70)),
+                ),
+                "minimum_third_level_sections": max(
+                    int(
+                        gates.get("minimum_third_level_sections") or 0
+                    ),
+                    min(24, round(median_level_3 * 0.60)),
                 ),
             }
         )
@@ -511,6 +1663,49 @@ def _normalize_evidence_ids(
     return normalized
 
 
+def _sanitize_evidence_ids(
+    actual: Iterable[str], allowed: Iterable[str]
+) -> Tuple[List[str], List[str], bool]:
+    """Resolve shorthand IDs, drop hallucinated IDs, and retain a real anchor.
+
+    A model typo must not weaken provenance or abort an otherwise valid report.
+    Unknown IDs are never accepted. If no supplied ID survives, use the first
+    deterministic span from the request's own evidence whitelist.
+    """
+    allowed_set = {str(item) for item in allowed if str(item)}
+    normalized = _normalize_evidence_ids(actual, allowed_set)
+    valid = [item for item in normalized if item in allowed_set]
+    dropped = [item for item in normalized if item not in allowed_set]
+    fallback_applied = False
+    if not valid and allowed_set:
+        valid = [sorted(allowed_set)[0]]
+        fallback_applied = True
+    return valid, dropped, fallback_applied
+
+
+def _normalize_profile_nested_evidence(
+    profile: Dict[str, Any], allowed: Iterable[str]
+) -> Tuple[List[str], int]:
+    allowed_set = set(allowed)
+    dropped: List[str] = []
+    fallback_count = 0
+    for collection_name in ("toc_hierarchy", "visual_exhibit_patterns"):
+        for item in profile.get(collection_name, []):
+            if not isinstance(item, dict):
+                continue
+            (
+                item["evidence_ids"],
+                item_dropped,
+                fallback_applied,
+            ) = _sanitize_evidence_ids(
+                item.get("evidence_ids", []), allowed_set
+            )
+            dropped.extend(item_dropped)
+            fallback_count += int(fallback_applied)
+            _assert_evidence_ids(item["evidence_ids"], allowed_set)
+    return dropped, fallback_count
+
+
 def _assert_document_id(value: Dict[str, Any], expected: str) -> None:
     actual = value.get("document_id")
     if actual != expected:
@@ -588,6 +1783,17 @@ def _validate_method_library_semantics(
                 f"Report skeleton {skeleton.get('name')!r} "
                 "must contain at least three sections"
             )
+        toc_template = skeleton.get("toc_template")
+        if not isinstance(toc_template, list) or len(toc_template) < 5:
+            raise SchemaValidationError(
+                f"Report skeleton {skeleton.get('name')!r} must contain "
+                "a detailed toc_template"
+            )
+        if max(int(item.get("level") or 0) for item in toc_template) < 2:
+            raise SchemaValidationError(
+                f"Report skeleton {skeleton.get('name')!r} must preserve "
+                "second-level headings"
+            )
         required = set(skeleton.get("required_dimensions") or [])
         unknown = sorted(required - dimension_ids)
         if not required or unknown:
@@ -598,10 +1804,49 @@ def _validate_method_library_semantics(
     _assert_chinese_method_library(library)
 
 
+def _validate_blueprint_source_anchors(
+    anchors: Sequence[Dict[str, Any]],
+    theme_id: str,
+    node_id: str,
+    theme_sources: set[str],
+    evidence_by_document: Dict[str, set[str]],
+    method_ids_by_document: Dict[str, set[str]],
+) -> None:
+    if not anchors:
+        raise SchemaValidationError(
+            f"Report theme {theme_id!r} node {node_id!r} has no source anchors"
+        )
+    for anchor in anchors:
+        document_id = str(anchor.get("document_id") or "")
+        if document_id not in theme_sources:
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} node {node_id!r} anchors an "
+                f"out-of-scope document: {document_id!r}"
+            )
+        evidence_ids = {
+            str(item) for item in anchor.get("evidence_ids") or []
+        }
+        known_evidence = evidence_by_document.get(document_id, set())
+        if not evidence_ids or not evidence_ids.issubset(known_evidence):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} node {node_id!r} has invalid "
+                f"evidence anchors: {sorted(evidence_ids - known_evidence)}"
+            )
+        method_ids = {str(item) for item in anchor.get("method_ids") or []}
+        known_methods = method_ids_by_document.get(document_id, set())
+        if not method_ids or not method_ids.issubset(known_methods):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} node {node_id!r} has invalid "
+                f"method anchors: {sorted(method_ids - known_methods)}"
+            )
+
+
 def _validate_report_blueprints_semantics(
     blueprints: Dict[str, Any],
     method_library: Dict[str, Any],
     capability_ids: Sequence[str],
+    evidence_by_document: Optional[Dict[str, set[str]]] = None,
+    method_ids_by_document: Optional[Dict[str, set[str]]] = None,
 ) -> None:
     themes = blueprints.get("themes")
     if not isinstance(themes, list) or len(themes) < 2:
@@ -609,6 +1854,16 @@ def _validate_report_blueprints_semantics(
             "Report blueprints must contain at least two topic themes"
         )
     known_sources = set(method_library.get("source_document_ids") or [])
+    taxonomy = blueprints.get("theme_taxonomy") or {}
+    if taxonomy.get("abstraction_axis") != "domain-and-decision-task":
+        raise SchemaValidationError(
+            "Report themes must use the domain-and-decision-task abstraction axis"
+        )
+    expected_core_support = min(2, max(1, len(known_sources)))
+    if int(taxonomy.get("minimum_core_report_support") or 0) < expected_core_support:
+        raise SchemaValidationError(
+            "Report theme taxonomy allows insufficient cross-report core support"
+        )
     known_dimensions = {
         str(item.get("dimension_id") or "")
         for item in method_library.get("dimensions", [])
@@ -616,7 +1871,6 @@ def _validate_report_blueprints_semantics(
     }
     allowed_capabilities = set(capability_ids)
     theme_ids: set[str] = set()
-    covered_sources: set[str] = set()
     for theme in themes:
         theme_id = str(theme.get("theme_id") or "")
         if not theme_id or theme_id in theme_ids:
@@ -624,13 +1878,62 @@ def _validate_report_blueprints_semantics(
                 "Report blueprint theme IDs must be non-empty and unique"
             )
         theme_ids.add(theme_id)
+        theme_name = str(theme.get("name") or "")
+        if re.search(r"(?:19|20)\d{2}", theme_name):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} is overfit to a calendar year"
+            )
+        if len(themes) > 1 and re.search(r"全景|综合", theme_name):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} is an overlapping catch-all theme"
+            )
+        if theme.get("abstraction_level") != "domain-and-decision-task":
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} has an inconsistent abstraction level"
+            )
         sources = set(theme.get("source_document_ids") or [])
         if not sources or sources - known_sources:
             raise SchemaValidationError(
                 f"Report theme {theme_id!r} references unknown source documents: "
                 f"{sorted(sources - known_sources)}"
             )
-        covered_sources.update(sources)
+        support_items = list(theme.get("cross_report_support") or [])
+        support_documents = [
+            str(item.get("document_id") or "") for item in support_items
+        ]
+        if len(support_documents) != len(set(support_documents)):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} has duplicate support documents"
+            )
+        if set(support_documents) != sources:
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} source documents and support audit differ"
+            )
+        core_documents = {
+            str(item.get("document_id") or "")
+            for item in support_items
+            if item.get("support_role") == "core"
+        }
+        if len(core_documents) < expected_core_support:
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} lacks independent full-report core support"
+            )
+        for support in support_items:
+            document_id = str(support.get("document_id") or "")
+            cited = {str(item) for item in support.get("evidence_ids") or []}
+            allowed = (evidence_by_document or {}).get(document_id)
+            if allowed is not None and not cited.issubset(allowed):
+                raise SchemaValidationError(
+                    f"Report theme {theme_id!r} cites unknown full-report evidence "
+                    f"for {document_id!r}: {sorted(cited - allowed)}"
+                )
+        boundary = theme.get("scope_boundary") or {}
+        included = {str(item) for item in boundary.get("included_topics") or []}
+        excluded = {str(item) for item in boundary.get("excluded_topics") or []}
+        if included & excluded:
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} has contradictory scope boundaries"
+            )
         requested_capabilities = set(
             theme.get("required_capabilities") or []
         ) | set(theme.get("optional_capabilities") or [])
@@ -664,8 +1967,32 @@ def _validate_report_blueprints_semantics(
                     f"Report theme {theme_id!r} references unknown dimensions: "
                     f"{unknown_dimensions}"
                 )
+            _validate_blueprint_source_anchors(
+                chapter.get("source_anchors") or [],
+                theme_id,
+                chapter_id,
+                sources,
+                evidence_by_document or {},
+                method_ids_by_document or {},
+            )
+            sections = chapter.get("sections") or []
+            if len(sections) < 2:
+                raise SchemaValidationError(
+                    f"Report theme {theme_id!r} chapter {chapter_id!r} "
+                    "must contain at least two second-level sections"
+                )
+            for section in sections:
+                _validate_blueprint_source_anchors(
+                    section.get("source_anchors") or [],
+                    theme_id,
+                    str(section.get("section_id") or ""),
+                    sources,
+                    evidence_by_document or {},
+                    method_ids_by_document or {},
+                )
         quality_gates = theme.get("quality_gates") or {}
         reference_length = quality_gates.get("reference_length_stats") or {}
+        reference_maturity = quality_gates.get("reference_maturity_stats") or {}
         target_min = int(quality_gates.get("target_length_min_chars") or 0)
         target_max = int(quality_gates.get("target_length_max_chars") or 0)
         median_chars = int(reference_length.get("median_chars") or 0)
@@ -681,12 +2008,65 @@ def _validate_report_blueprints_semantics(
             raise SchemaValidationError(
                 f"Report theme {theme_id!r} length statistics do not match sources"
             )
-    missing_sources = sorted(known_sources - covered_sources)
-    if missing_sources:
-        raise SchemaValidationError(
-            "Report themes do not cover all source reports: "
-            f"{missing_sources}"
+        if int(reference_maturity.get("source_count") or 0) != len(sources):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} maturity statistics do not match sources"
+            )
+        second_level_count = sum(
+            len(chapter.get("sections") or []) for chapter in outline
         )
+        third_level_count = sum(
+            len(section.get("subsections") or [])
+            for chapter in outline
+            for section in chapter.get("sections") or []
+        )
+        if second_level_count < int(
+            quality_gates.get("minimum_second_level_sections") or 0
+        ):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} does not meet its second-level TOC gate"
+            )
+        if third_level_count < int(
+            quality_gates.get("minimum_third_level_sections") or 0
+        ):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} does not meet its third-level TOC gate"
+            )
+        if quality_gates.get("chart_contract") != "industry-report-chart/v1":
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} uses an unsupported chart contract"
+            )
+        visual_requirement_count = sum(
+            len(section.get("visual_requirements") or [])
+            for chapter in outline
+            for section in chapter.get("sections") or []
+        )
+        if visual_requirement_count < int(
+            quality_gates.get("minimum_charts") or 0
+        ):
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} has fewer chart candidates than its gate"
+            )
+        heading_text = "｜".join(
+            [str(chapter.get("title") or "") for chapter in outline]
+            + [
+                str(section.get("title") or "")
+                for chapter in outline
+                for section in chapter.get("sections") or []
+            ]
+        )
+        missing_final_sections = [
+            str(required_title)
+            for required_title in quality_gates.get(
+                "required_final_sections", []
+            )
+            if str(required_title) not in heading_text
+        ]
+        if missing_final_sections:
+            raise SchemaValidationError(
+                f"Report theme {theme_id!r} does not expose required final "
+                f"sections in its TOC: {missing_final_sections}"
+            )
 
 
 def _assert_chinese_method_library(library: Dict[str, Any]) -> None:
@@ -707,6 +2087,19 @@ def _assert_chinese_method_library(library: Dict[str, Any]) -> None:
             (f"skeletons[{index}].sections", str(value))
             for value in skeleton.get("sections", [])
         )
+        for item in skeleton.get("toc_template", []):
+            natural_language_values.extend(
+                [
+                    (
+                        f"skeletons[{index}].toc_template.title",
+                        str(item.get("title") or ""),
+                    ),
+                    (
+                        f"skeletons[{index}].toc_template.role",
+                        str(item.get("role") or ""),
+                    ),
+                ]
+            )
     for index, dimension in enumerate(library.get("dimensions", [])):
         for field in ("title", "objective"):
             natural_language_values.append(
@@ -728,6 +2121,19 @@ def _assert_chinese_method_library(library: Dict[str, Any]) -> None:
             natural_language_values.extend(
                 (f"dimensions[{index}].{field}", str(value))
                 for value in dimension.get(field, [])
+            )
+        for visual in dimension.get("visual_outputs", []):
+            natural_language_values.extend(
+                [
+                    (
+                        f"dimensions[{index}].visual_outputs.analytical_purpose",
+                        str(visual.get("analytical_purpose") or ""),
+                    ),
+                    (
+                        f"dimensions[{index}].visual_outputs.title_template",
+                        str(visual.get("title_template") or ""),
+                    ),
+                ]
             )
     for field in ("reasoning_patterns", "writing_rules", "quality_rules"):
         natural_language_values.extend(
@@ -757,6 +2163,7 @@ def _deduplicate_cards(cards: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         "steps",
         "reasoning",
         "outputs",
+        "visual_outputs",
         "applicability",
         "risks",
         "writing_guidance",

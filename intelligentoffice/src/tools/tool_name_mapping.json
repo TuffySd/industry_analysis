@@ -147,6 +147,7 @@
     "market_data_snapshot": "获取存储行业指标快照",
     "market_data_series": "获取存储行业时间序列",
     "company_filings_search": "查询存储厂商披露",
-    "calculation_evaluate": "执行分析计算"
+    "calculation_evaluate": "执行分析计算",
+    "report_chart_build": "生成报告图表"
   }
 }

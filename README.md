@@ -44,13 +44,13 @@ PYTHONPATH=src ./.venv/bin/python -m industry_skill_distiller run --config confi
 
 ## 当前真实样本验证
 
-2026-07-24 使用 `reports/` 中 8 份 PDF 完成正式蒸馏：
+参考报告数量不是项目常量。Pipeline 每次扫描 `reports/`，按内容哈希登记和去重，再从当前资料集合重新生成方法卡、方法库、主题蓝图及成熟度门禁。2026-07-30 批次发现 26 份 PDF；本次准确的解析数、方法卡数、主题数、LLM 调用数和 Skill 版本以最新 `runs/<run_id>.json` 为准，不在说明文档中固化初始迭代快照。
 
-- 8/8 解析成功，共生成 35 张方法卡；
-- 跨报告合成为 3 套报告骨架和 7 个分析维度；
-- 当前中文 Skill 版本：`0.1.0+c9afbb0c`；
-- 24 项单元测试、10 个 Mock MCP 场景、portable 校验和 skill-creator 基础校验均通过；
-- 报告级缓存按 provider/model/prompt/schema 隔离，并支持画像、方法卡分块级断点续跑；
+- 规范化缓存同时校验文件哈希、normalized schema 和 parser contract；解析器升级会强制重建结构信息；
+- 单篇蒸馏缓存继续纳入完整规范化文档哈希，支持画像和方法卡分块级断点续跑；
+- 报告级蒸馏支持配置化的有限并发，单篇内部顺序和跨报告合成顺序保持确定；
+- 目录、图表、方法来源锚点、主题边界和篇幅均进入成熟度门禁；
+- 编译成功后通过精确镜像和哈希校验原子部署到 IntelligentOffice，失败保留上一稳定版本；
 - `references/distillation-provenance.md` 提供文档 ID 到报告标题的审计映射。
 
 ## MCP 接入

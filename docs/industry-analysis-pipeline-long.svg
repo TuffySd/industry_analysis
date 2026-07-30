@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="7200" viewBox="0 0 1600 7200">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="7320" viewBox="0 0 1600 7320">
 <defs><style>text{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif}.small{letter-spacing:1.5px}</style>
 <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0B2545" flood-opacity="0.12"/></filter>
 <linearGradient id="hero" x1="0" x2="1"><stop offset="0" stop-color="#0B2545"/><stop offset="1" stop-color="#174B74"/></linearGradient></defs>
-<rect width="1600" height="7200" fill="#F3F7FB"/>
+<rect width="1600" height="7320" fill="#F3F7FB"/>
 <rect x="0" y="0" width="1600" height="620" fill="url(#hero)"/>
 <text x="110" y="110" text-anchor="start" fill="#8FD3DE" font-size="24" font-weight="700"><tspan x="110" dy="0">INDUSTRY ANALYSIS · PROJECT OWNER MAP</tspan></text>
-<text x="110" y="225" text-anchor="start" fill="#FFFFFF" font-size="64" font-weight="700"><tspan x="110" dy="0">从 8 份参考报告</tspan></text>
+<text x="110" y="225" text-anchor="start" fill="#FFFFFF" font-size="64" font-weight="700"><tspan x="110" dy="0">从多篇参考报告</tspan></text>
 <text x="110" y="315" text-anchor="start" fill="#FFFFFF" font-size="64" font-weight="700"><tspan x="110" dy="0">到可运行的行业报告 Skill</tspan></text>
 <text x="110" y="405" text-anchor="start" fill="#D8E6F2" font-size="30" font-weight="400"><tspan x="110" dy="0">离线蒸馏方法，在线获取事实；用主题、证据和质量门禁约束最终输出。</tspan></text>
 <rect x="110" y="485" width="335" height="78" rx="26" fill="#1F6F78"/>
-<text x="278" y="536" text-anchor="middle" fill="#FFFFFF" font-size="26" font-weight="700"><tspan x="278" dy="0">8 份参考报告</tspan></text>
+<text x="278" y="536" text-anchor="middle" fill="#FFFFFF" font-size="26" font-weight="700"><tspan x="278" dy="0">26 份当前报告</tspan></text>
 <rect x="465" y="485" width="300" height="78" rx="26" fill="#2E74B5"/>
-<text x="615" y="536" text-anchor="middle" fill="#FFFFFF" font-size="26" font-weight="700"><tspan x="615" dy="0">35 张方法卡</tspan></text>
+<text x="615" y="536" text-anchor="middle" fill="#FFFFFF" font-size="26" font-weight="700"><tspan x="615" dy="0">139 张方法卡</tspan></text>
 <rect x="785" y="485" width="300" height="78" rx="26" fill="#E58F3C"/>
-<text x="935" y="536" text-anchor="middle" fill="#FFFFFF" font-size="26" font-weight="700"><tspan x="935" dy="0">5 套主题蓝图</tspan></text>
+<text x="935" y="536" text-anchor="middle" fill="#FFFFFF" font-size="26" font-weight="700"><tspan x="935" dy="0">3 套主题蓝图</tspan></text>
 <rect x="1105" y="485" width="385" height="78" rx="26" fill="#2E8B70"/>
-<text x="1298" y="536" text-anchor="middle" fill="#FFFFFF" font-size="25" font-weight="700"><tspan x="1298" dy="0">20k—32k 字目标正文</tspan></text>
+<text x="1298" y="536" text-anchor="middle" fill="#FFFFFF" font-size="25" font-weight="700"><tspan x="1298" dy="0">18k—37k 字目标正文</tspan></text>
 <text x="110" y="735" text-anchor="start" fill="#1F6F78" font-size="30" font-weight="700"><tspan x="110" dy="0">01</tspan></text>
 <text x="175" y="735" text-anchor="start" fill="#0B2545" font-size="46" font-weight="700"><tspan x="175" dy="0">两套系统，一个闭环</tspan></text>
 <text x="175" y="790" text-anchor="start" fill="#5B6573" font-size="26" font-weight="400"><tspan x="175" dy="0">离线负责沉淀稳定方法；在线负责用当期事实完成交付。</tspan></text>
@@ -98,113 +98,114 @@
 <rect x="150" y="3240" width="1300" height="250" rx="26" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
 <rect x="110" y="3295" width="92" height="92" rx="46" fill="#2E8B70"/>
 <text x="156" y="3356" text-anchor="middle" fill="#FFFFFF" font-size="40" font-weight="700"><tspan x="156" dy="0">7</tspan></text>
-<text x="250" y="3310" text-anchor="start" fill="#0B2545" font-size="32" font-weight="700"><tspan x="250" dy="0">编译与原子发布</tspan></text>
-<text x="250" y="3360" text-anchor="start" fill="#1F2937" font-size="24" font-weight="400"><tspan x="250" dy="0">能力校验、敏感扫描、references 编排、manifest 与稳定版本替换。</tspan></text>
+<text x="250" y="3310" text-anchor="start" fill="#0B2545" font-size="32" font-weight="700"><tspan x="250" dy="0">成熟度门禁</tspan></text>
+<text x="250" y="3360" text-anchor="start" fill="#1F2937" font-size="24" font-weight="400"><tspan x="250" dy="0">检查画像、目录与视觉继承，以及主题边界、跨报告支撑和质量阈值。</tspan></text>
 <rect x="250" y="3415" width="1090" height="45" rx="12" fill="#E8EEF5"/>
-<text x="275" y="3447" text-anchor="start" fill="#2E74B5" font-size="20" font-weight="700"><tspan x="275" dy="0">dist/generate-storage-industry-report/</tspan></text>
-<text x="110" y="3605" text-anchor="start" fill="#1F6F78" font-size="30" font-weight="700"><tspan x="110" dy="0">03</tspan></text>
-<text x="175" y="3605" text-anchor="start" fill="#0B2545" font-size="46" font-weight="700"><tspan x="175" dy="0">蒸馏资产如何影响 LLM 输出</tspan></text>
-<text x="175" y="3660" text-anchor="start" fill="#5B6573" font-size="26" font-weight="400"><tspan x="175" dy="0">不是“请参考八份报告”，而是把成熟度拆成五层可执行约束。</tspan></text>
-<rect x="140" y="3730" width="1320" height="130" rx="24" fill="#2E74B5"/>
-<text x="175" y="3782" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="175" dy="0">1. 主题选择层</tspan></text>
-<text x="175" y="3825" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="175" dy="0">先选研究问题，避免万能模板</tspan></text>
-<rect x="185" y="3880" width="1230" height="130" rx="24" fill="#1F6F78"/>
-<text x="220" y="3932" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="220" dy="0">2. 章节合同层</tspan></text>
-<text x="220" y="3975" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="220" dy="0">每章都有目标、问题、证据、方法和必交付结果</tspan></text>
-<rect x="230" y="4030" width="1140" height="130" rx="24" fill="#2E8B70"/>
-<text x="265" y="4082" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="265" dy="0">3. 证据能力层</tspan></text>
-<text x="265" y="4125" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="265" dy="0">蓝图绑定 capability；hook 阻止证据未齐时交付</tspan></text>
-<rect x="275" y="4180" width="1050" height="130" rx="24" fill="#E58F3C"/>
-<text x="310" y="4232" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="310" dy="0">4. 成熟度门禁</tspan></text>
-<text x="310" y="4275" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="310" dy="0">篇幅、章节、表格、定量展示和来源数量可检查</tspan></text>
-<rect x="320" y="4330" width="960" height="130" rx="24" fill="#0B2545"/>
-<text x="355" y="4382" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="355" dy="0">5. 输出治理层</tspan></text>
-<text x="355" y="4425" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="355" dy="0">隐藏中间过程、保留工具状态、只交付正式正文</tspan></text>
-<text x="110" y="4585" text-anchor="start" fill="#1F6F78" font-size="30" font-weight="700"><tspan x="110" dy="0">04</tspan></text>
-<text x="175" y="4585" text-anchor="start" fill="#0B2545" font-size="43" font-weight="700"><tspan x="175" dy="0">五个主题：泛化请求先澄清，明确方向直接路由</tspan></text>
-<text x="175" y="4640" text-anchor="start" fill="#5B6573" font-size="26" font-weight="400"><tspan x="175" dy="0">同属存储行业，不同报告的主线、目录和证据要求并不相同。</tspan></text>
-<rect x="140" y="4710" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="165" y="4740" width="95" height="95" rx="20" fill="#2E74B5"/>
-<text x="212" y="4801" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">01</tspan></text>
-<text x="295" y="4766" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">周期供需与投资价值</tspan></text>
-<text x="295" y="4815" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">价格 · 库存 · 供需拐点 · 盈利弹性</tspan></text>
-<rect x="1190" y="4758" width="220" height="58" rx="16" fill="#E8EEF5"/>
-<text x="1300" y="4797" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">21k—30k 字</tspan></text>
-<rect x="140" y="4885" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="165" y="4915" width="95" height="95" rx="20" fill="#1F6F78"/>
-<text x="212" y="4976" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">02</tspan></text>
-<text x="295" y="4941" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">AI/HBM 技术演进</tspan></text>
-<text x="295" y="4990" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">内存墙 · 技术路线 · 需求测算 · 价值迁移</tspan></text>
-<rect x="1190" y="4933" width="220" height="58" rx="16" fill="#E8EEF5"/>
-<text x="1300" y="4972" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">21k—30k 字</tspan></text>
-<rect x="140" y="5060" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="165" y="5090" width="95" height="95" rx="20" fill="#2E8B70"/>
-<text x="212" y="5151" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">03</tspan></text>
-<text x="295" y="5116" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">国产替代与产业链</tspan></text>
-<text x="295" y="5165" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">原厂 · 控制器 · 模组 · 设备材料 · 替代节奏</tspan></text>
-<rect x="1190" y="5108" width="220" height="58" rx="16" fill="#E8EEF5"/>
-<text x="1300" y="5147" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">21k—30k 字</tspan></text>
-<rect x="140" y="5235" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="165" y="5265" width="95" height="95" rx="20" fill="#E58F3C"/>
-<text x="212" y="5326" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">04</tspan></text>
-<text x="295" y="5291" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">数据存储技术与 2030</tspan></text>
-<text x="295" y="5340" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">介质 · 架构 · 软件定义 · 安全 · 绿色</tspan></text>
-<rect x="1190" y="5283" width="220" height="58" rx="16" fill="#E8EEF5"/>
-<text x="1300" y="5322" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">22k—32k 字</tspan></text>
-<rect x="140" y="5410" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="165" y="5440" width="95" height="95" rx="20" fill="#0B2545"/>
-<text x="212" y="5501" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">05</tspan></text>
-<text x="295" y="5466" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">行业全景与竞争格局</tspan></text>
-<text x="295" y="5515" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">定义 · 规模 · 供需 · 技术 · 应用 · 厂商</tspan></text>
-<rect x="1190" y="5458" width="220" height="58" rx="16" fill="#E8EEF5"/>
-<text x="1300" y="5497" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">20k—28k 字</tspan></text>
-<text x="110" y="5640" text-anchor="start" fill="#1F6F78" font-size="30" font-weight="700"><tspan x="110" dy="0">05</tspan></text>
-<text x="175" y="5640" text-anchor="start" fill="#0B2545" font-size="44" font-weight="700"><tspan x="175" dy="0">在线 Runtime：从用户请求到 final-only 报告</tspan></text>
-<text x="175" y="5695" text-anchor="start" fill="#5B6573" font-size="26" font-weight="400"><tspan x="175" dy="0">主题门禁、确定性预加载、ReAct 取证和前端事件策略共同工作。</tspan></text>
-<rect x="170" y="5770" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="110" y="5800" width="92" height="85" rx="24" fill="#2E74B5"/>
-<text x="156" y="5855" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">1</tspan></text>
-<text x="250" y="5828" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">用户请求</tspan></text>
-<text x="250" y="5875" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">我要生成存储报告</tspan></text>
-<path d="M800 5915 L800 5947" stroke="#4FA3B6" stroke-width="5"/>
-<rect x="170" y="5945" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="110" y="5975" width="92" height="85" rx="24" fill="#1F6F78"/>
-<text x="156" y="6030" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">2</tspan></text>
-<text x="250" y="6003" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">主题路由</tspan></text>
-<text x="250" y="6050" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">泛化请求 → 5 选 1；明确请求 → 唯一蓝图</tspan></text>
-<path d="M800 6090 L800 6122" stroke="#4FA3B6" stroke-width="5"/>
-<rect x="170" y="6120" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="110" y="6150" width="92" height="85" rx="24" fill="#1F6F78"/>
-<text x="156" y="6205" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">3</tspan></text>
-<text x="250" y="6178" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">方法预加载</tspan></text>
-<text x="250" y="6225" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">6 类 reference + 章节级蓝图注入 system prompt</tspan></text>
-<path d="M800 6265 L800 6297" stroke="#4FA3B6" stroke-width="5"/>
-<rect x="170" y="6295" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="110" y="6325" width="92" height="85" rx="24" fill="#2E8B70"/>
-<text x="156" y="6380" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">4</tspan></text>
-<text x="250" y="6353" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">工具取证</tspan></text>
-<text x="250" y="6400" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">新闻 · 快照 · 序列 · 披露 · 计算</tspan></text>
-<path d="M800 6440 L800 6472" stroke="#4FA3B6" stroke-width="5"/>
-<rect x="170" y="6470" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="110" y="6500" width="92" height="85" rx="24" fill="#E58F3C"/>
-<text x="156" y="6555" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">5</tspan></text>
-<text x="250" y="6528" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">质量门禁</tspan></text>
-<text x="250" y="6575" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">逐章检查 + 篇幅/表格/来源/定量展示</tspan></text>
-<path d="M800 6615 L800 6647" stroke="#4FA3B6" stroke-width="5"/>
-<rect x="170" y="6645" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
-<rect x="110" y="6675" width="92" height="85" rx="24" fill="#0B2545"/>
-<text x="156" y="6730" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">6</tspan></text>
-<text x="250" y="6703" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">最终交付</tspan></text>
-<text x="250" y="6750" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">工具事件可见；中间正文隐藏；只发正式报告</tspan></text>
-<rect x="110" y="6810" width="660" height="250" rx="28" fill="#0B2545"/>
-<text x="150" y="6865" text-anchor="start" fill="#8FD3DE" font-size="23" font-weight="700"><tspan x="150" dy="0">OWNER 讲解重点</tspan></text>
-<text x="150" y="6920" text-anchor="start" fill="#FFFFFF" font-size="27" font-weight="700"><tspan x="150" dy="0">这是一条可审计的方法工程流水线，</tspan></text>
-<text x="150" y="6965" text-anchor="start" fill="#FFFFFF" font-size="27" font-weight="700"><tspan x="150" dy="0">不是把历史报告塞进一个大 Prompt。</tspan></text>
-<text x="150" y="7015" text-anchor="start" fill="#D8E6F2" font-size="22" font-weight="400"><tspan x="150" dy="0">方法可复用，事实可替换，质量可门禁。</tspan></text>
-<rect x="830" y="6810" width="660" height="250" rx="28" fill="#FFFFFF" stroke="#E58F3C" stroke-width="3"/>
-<text x="870" y="6865" text-anchor="start" fill="#E58F3C" font-size="23" font-weight="700"><tspan x="870" dy="0">当前边界</tspan></text>
-<text x="870" y="6920" text-anchor="start" fill="#0B2545" font-size="26" font-weight="700"><tspan x="870" dy="0">本机数据工具为固定演示场景；</tspan></text>
-<text x="870" y="6965" text-anchor="start" fill="#0B2545" font-size="23" font-weight="700"><tspan x="870" dy="0">生产化需按 capability contract 接入真实数据。</tspan></text>
-<text x="870" y="7015" text-anchor="start" fill="#5B6573" font-size="20" font-weight="400"><tspan x="870" dy="0">代码地图与运行手册详见 project-owner-guide.docx</tspan></text>
-<text x="800" y="7155" text-anchor="middle" fill="#5B6573" font-size="20" font-weight="400"><tspan x="800" dy="0">industry_analysis · Owner Materials · 2026-07-29</tspan></text>
+<text x="275" y="3447" text-anchor="start" fill="#2E74B5" font-size="20" font-weight="700"><tspan x="275" dy="0">work/cross-report/distillation-maturity.json</tspan></text>
+<path d="M800 3490 L800 3530" stroke="#4FA3B6" stroke-width="6"/>
+<path d="M785 3515 L800 3532 L815 3515" fill="none" stroke="#4FA3B6" stroke-width="6"/>
+<rect x="150" y="3530" width="1300" height="250" rx="26" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="3585" width="92" height="92" rx="46" fill="#2E8B70"/>
+<text x="156" y="3646" text-anchor="middle" fill="#FFFFFF" font-size="40" font-weight="700"><tspan x="156" dy="0">8</tspan></text>
+<text x="250" y="3600" text-anchor="start" fill="#0B2545" font-size="32" font-weight="700"><tspan x="250" dy="0">编译与原子发布</tspan></text>
+<text x="250" y="3650" text-anchor="start" fill="#1F2937" font-size="24" font-weight="400"><tspan x="250" dy="0">能力校验、敏感扫描、references 编排、manifest 与稳定版本替换。</tspan></text>
+<rect x="250" y="3705" width="1090" height="45" rx="12" fill="#E8EEF5"/>
+<text x="275" y="3737" text-anchor="start" fill="#2E74B5" font-size="20" font-weight="700"><tspan x="275" dy="0">dist/generate-storage-industry-report/</tspan></text>
+<text x="110" y="3895" text-anchor="start" fill="#1F6F78" font-size="30" font-weight="700"><tspan x="110" dy="0">03</tspan></text>
+<text x="175" y="3895" text-anchor="start" fill="#0B2545" font-size="46" font-weight="700"><tspan x="175" dy="0">蒸馏资产如何影响 LLM 输出</tspan></text>
+<text x="175" y="3950" text-anchor="start" fill="#5B6573" font-size="26" font-weight="400"><tspan x="175" dy="0">不是笼统地“参考这些报告”，而是把成熟度拆成五层可执行约束。</tspan></text>
+<rect x="140" y="4020" width="1320" height="130" rx="24" fill="#2E74B5"/>
+<text x="175" y="4072" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="175" dy="0">1. 主题选择层</tspan></text>
+<text x="175" y="4115" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="175" dy="0">先选研究问题，避免万能模板</tspan></text>
+<rect x="185" y="4170" width="1230" height="130" rx="24" fill="#1F6F78"/>
+<text x="220" y="4222" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="220" dy="0">2. 章节合同层</tspan></text>
+<text x="220" y="4265" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="220" dy="0">每章都有目标、问题、证据、方法和必交付结果</tspan></text>
+<rect x="230" y="4320" width="1140" height="130" rx="24" fill="#2E8B70"/>
+<text x="265" y="4372" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="265" dy="0">3. 证据能力层</tspan></text>
+<text x="265" y="4415" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="265" dy="0">宿主按 capability 准备事实、计算、图表和请求级账本</tspan></text>
+<rect x="275" y="4470" width="1050" height="130" rx="24" fill="#E58F3C"/>
+<text x="310" y="4522" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="310" dy="0">4. 成熟度门禁</tspan></text>
+<text x="310" y="4565" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="310" dy="0">篇幅、章节、表格、定量展示和来源数量可检查</tspan></text>
+<rect x="320" y="4620" width="960" height="130" rx="24" fill="#0B2545"/>
+<text x="355" y="4672" text-anchor="start" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="355" dy="0">5. 输出治理层</tspan></text>
+<text x="355" y="4715" text-anchor="start" fill="#EAF2F8" font-size="22" font-weight="400"><tspan x="355" dy="0">隐藏中间过程、保留工具状态、只交付正式正文</tspan></text>
+<text x="110" y="4875" text-anchor="start" fill="#1F6F78" font-size="30" font-weight="700"><tspan x="110" dy="0">04</tspan></text>
+<text x="175" y="4875" text-anchor="start" fill="#0B2545" font-size="43" font-weight="700"><tspan x="175" dy="0">3 套主题蓝图：泛化请求先澄清，明确方向直接路由</tspan></text>
+<text x="175" y="4930" text-anchor="start" fill="#5B6573" font-size="26" font-weight="400"><tspan x="175" dy="0">同属存储行业，不同报告的主线、目录和证据要求并不相同。</tspan></text>
+<rect x="140" y="5000" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="165" y="5030" width="95" height="95" rx="20" fill="#2E74B5"/>
+<text x="212" y="5091" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">01</tspan></text>
+<text x="295" y="5056" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">半导体存储产业周期供需与价格拐点研判</tspan></text>
+<text x="295" y="5105" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">聚焦半导体存储产业，通过复盘历史周期规律，追踪原厂资本</tspan><tspan x="295" dy="30">开支、库存水位与高频现货/合约价格，研判当前供需错配格局</tspan><tspan x="295" dy="30">与周期拐点，为投资者提供价格弹性预测与周期配置策略。</tspan></text>
+<rect x="1190" y="5048" width="220" height="58" rx="16" fill="#E8EEF5"/>
+<text x="1300" y="5087" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">18k—28k 字</tspan></text>
+<rect x="140" y="5175" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="165" y="5205" width="95" height="95" rx="20" fill="#1F6F78"/>
+<text x="212" y="5266" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">02</tspan></text>
+<text x="295" y="5231" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">AI算力驱动下的存储技术演进与增量空间测算</tspan></text>
+<text x="295" y="5280" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">聚焦AI算力存储硬件，剖析AI大模型及服务器对HBM、DDR5、企</tspan><tspan x="295" dy="30">业级SSD的结构性拉动，拆解底层技术架构演进路径，量化测算</tspan><tspan x="295" dy="30">新兴场景带来的单机价值量与市场规模增量。</tspan></text>
+<rect x="1190" y="5223" width="220" height="58" rx="16" fill="#E8EEF5"/>
+<text x="1300" y="5262" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">20k—31k 字</tspan></text>
+<rect x="140" y="5350" width="1320" height="155" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="165" y="5380" width="95" height="95" rx="20" fill="#2E8B70"/>
+<text x="212" y="5441" text-anchor="middle" fill="#FFFFFF" font-size="28" font-weight="700"><tspan x="212" dy="0">03</tspan></text>
+<text x="295" y="5406" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="295" dy="0">企业级数据存储系统架构重构与软件定义存储市场渗透</tspan></text>
+<text x="295" y="5455" text-anchor="start" fill="#5B6573" font-size="22" font-weight="400"><tspan x="295" dy="0">聚焦企业级数据存储系统，分析从传统集中式向分布式/软件定</tspan><tspan x="295" dy="30">义/以数据为中心的架构演进逻辑，评估SDS在典型行业的渗透</tspan><tspan x="295" dy="30">率、市场规模及竞争格局，为IT基础设施选型提供决策依据。</tspan></text>
+<rect x="1190" y="5398" width="220" height="58" rx="16" fill="#E8EEF5"/>
+<text x="1300" y="5437" text-anchor="middle" fill="#2E74B5" font-size="22" font-weight="700"><tspan x="1300" dy="0">24k—37k 字</tspan></text>
+<text x="110" y="5580" text-anchor="start" fill="#1F6F78" font-size="30" font-weight="700"><tspan x="110" dy="0">05</tspan></text>
+<text x="175" y="5580" text-anchor="start" fill="#0B2545" font-size="44" font-weight="700"><tspan x="175" dy="0">在线 Runtime：从用户请求到 final-only 报告</tspan></text>
+<text x="175" y="5635" text-anchor="start" fill="#5B6573" font-size="26" font-weight="400"><tspan x="175" dy="0">主题门禁、确定性取证、分章写作、最终审计和前端事件策略共同工作。</tspan></text>
+<rect x="170" y="5710" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="5740" width="92" height="85" rx="24" fill="#2E74B5"/>
+<text x="156" y="5795" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">1</tspan></text>
+<text x="250" y="5768" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">用户请求</tspan></text>
+<text x="250" y="5815" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">我要生成存储报告</tspan></text>
+<path d="M800 5855 L800 5887" stroke="#4FA3B6" stroke-width="5"/>
+<rect x="170" y="5885" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="5915" width="92" height="85" rx="24" fill="#1F6F78"/>
+<text x="156" y="5970" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">2</tspan></text>
+<text x="250" y="5943" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">主题路由</tspan></text>
+<text x="250" y="5990" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">泛化请求 → 候选主题选择；明确请求 → 唯一蓝图</tspan></text>
+<path d="M800 6030 L800 6062" stroke="#4FA3B6" stroke-width="5"/>
+<rect x="170" y="6060" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="6090" width="92" height="85" rx="24" fill="#1F6F78"/>
+<text x="156" y="6145" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">3</tspan></text>
+<text x="250" y="6118" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">方法预加载</tspan></text>
+<text x="250" y="6165" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">6 类 reference + 章节级蓝图注入 system prompt</tspan></text>
+<path d="M800 6205 L800 6237" stroke="#4FA3B6" stroke-width="5"/>
+<rect x="170" y="6235" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="6265" width="92" height="85" rx="24" fill="#2E8B70"/>
+<text x="156" y="6320" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">4</tspan></text>
+<text x="250" y="6293" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">确定性取证</tspan></text>
+<text x="250" y="6340" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">事实 · 计算 · 标准图表 → 请求级证据账本</tspan></text>
+<path d="M800 6380 L800 6412" stroke="#4FA3B6" stroke-width="5"/>
+<rect x="170" y="6410" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="6440" width="92" height="85" rx="24" fill="#2E8B70"/>
+<text x="156" y="6495" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">5</tspan></text>
+<text x="250" y="6468" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">分章写作</tspan></text>
+<text x="250" y="6515" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">按蓝图生成长文；瞬时模型断流有限重试</tspan></text>
+<path d="M800 6555 L800 6587" stroke="#4FA3B6" stroke-width="5"/>
+<rect x="170" y="6585" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="6615" width="92" height="85" rx="24" fill="#E58F3C"/>
+<text x="156" y="6670" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">6</tspan></text>
+<text x="250" y="6643" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">质量门禁</tspan></text>
+<text x="250" y="6690" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">结构/篇幅/图表/表格/来源/数值逐项审计</tspan></text>
+<path d="M800 6730 L800 6762" stroke="#4FA3B6" stroke-width="5"/>
+<rect x="170" y="6760" width="1260" height="145" rx="24" fill="#FFFFFF" stroke="#D0D7E2" stroke-width="2"/>
+<rect x="110" y="6790" width="92" height="85" rx="24" fill="#0B2545"/>
+<text x="156" y="6845" text-anchor="middle" fill="#FFFFFF" font-size="32" font-weight="700"><tspan x="156" dy="0">7</tspan></text>
+<text x="250" y="6818" text-anchor="start" fill="#0B2545" font-size="29" font-weight="700"><tspan x="250" dy="0">最终交付</tspan></text>
+<text x="250" y="6865" text-anchor="start" fill="#5B6573" font-size="23" font-weight="400"><tspan x="250" dy="0">工具事件可见；图表走 CUSTOM；只发审计通过正文</tspan></text>
+<rect x="110" y="6930" width="660" height="250" rx="28" fill="#0B2545"/>
+<text x="150" y="6985" text-anchor="start" fill="#8FD3DE" font-size="23" font-weight="700"><tspan x="150" dy="0">OWNER 讲解重点</tspan></text>
+<text x="150" y="7040" text-anchor="start" fill="#FFFFFF" font-size="27" font-weight="700"><tspan x="150" dy="0">这是一条可审计的方法工程流水线，</tspan></text>
+<text x="150" y="7085" text-anchor="start" fill="#FFFFFF" font-size="27" font-weight="700"><tspan x="150" dy="0">不是把历史报告塞进一个大 Prompt。</tspan></text>
+<text x="150" y="7135" text-anchor="start" fill="#D8E6F2" font-size="22" font-weight="400"><tspan x="150" dy="0">方法可复用，事实可替换，质量可门禁。</tspan></text>
+<rect x="830" y="6930" width="660" height="250" rx="28" fill="#FFFFFF" stroke="#E58F3C" stroke-width="3"/>
+<text x="870" y="6985" text-anchor="start" fill="#E58F3C" font-size="23" font-weight="700"><tspan x="870" dy="0">当前边界</tspan></text>
+<text x="870" y="7040" text-anchor="start" fill="#0B2545" font-size="26" font-weight="700"><tspan x="870" dy="0">本机数据工具为固定演示场景；</tspan></text>
+<text x="870" y="7085" text-anchor="start" fill="#0B2545" font-size="23" font-weight="700"><tspan x="870" dy="0">生产化需按 capability contract 接入真实数据。</tspan></text>
+<text x="870" y="7135" text-anchor="start" fill="#5B6573" font-size="20" font-weight="400"><tspan x="870" dy="0">代码地图与运行手册详见 project-owner-guide.docx</tspan></text>
+<text x="800" y="7275" text-anchor="middle" fill="#5B6573" font-size="20" font-weight="400"><tspan x="800" dy="0">industry_analysis · Owner Materials · 2026-07-30</tspan></text>
 </svg>

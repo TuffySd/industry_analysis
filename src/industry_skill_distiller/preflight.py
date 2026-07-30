@@ -46,5 +46,15 @@ def run_preflight(
             "work_dir": str(config.paths.work_dir),
             "runs_dir": str(config.paths.runs_dir),
             "dist_dir": str(config.paths.dist_dir),
+            "runtime_skill_dir": (
+                str(config.deployment.target_dir)
+                if config.deployment is not None
+                else None
+            ),
+            "runtime_adapter_file": (
+                str(config.deployment.adapter_file)
+                if config.deployment is not None
+                else None
+            ),
         },
     }

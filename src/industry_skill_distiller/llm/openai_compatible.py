@@ -39,6 +39,51 @@ def _extract_json_object(text: str) -> Dict[str, Any]:
     return value
 
 
+def _normalize_enum_arrays(
+    value: Any,
+    schema: Dict[str, Any],
+    path: str = "$",
+) -> list[Dict[str, Any]]:
+    """Drop unsupported extras from enum arrays before external repair.
+
+    This is intentionally narrow: scalar enum errors and missing required
+    values still use the model repair path. An array such as supported chart
+    types can safely discard an extra value without inventing content.
+    """
+    corrections: list[Dict[str, Any]] = []
+    if isinstance(value, dict) and schema.get("type") == "object":
+        properties = schema.get("properties") or {}
+        for key, child in value.items():
+            child_schema = properties.get(key)
+            if isinstance(child_schema, dict):
+                corrections.extend(
+                    _normalize_enum_arrays(
+                        child, child_schema, f"{path}.{key}"
+                    )
+                )
+        return corrections
+    if isinstance(value, list) and schema.get("type") == "array":
+        item_schema = schema.get("items") or {}
+        allowed = item_schema.get("enum") if isinstance(item_schema, dict) else None
+        if isinstance(allowed, list):
+            kept = [item for item in value if item in allowed]
+            dropped = [item for item in value if item not in allowed]
+            if dropped and len(kept) >= int(schema.get("minItems") or 0):
+                value[:] = kept
+                corrections.append(
+                    {"path": path, "dropped_values": dropped}
+                )
+            return corrections
+        if isinstance(item_schema, dict):
+            for index, item in enumerate(value):
+                corrections.extend(
+                    _normalize_enum_arrays(
+                        item, item_schema, f"{path}[{index}]"
+                    )
+                )
+    return corrections
+
+
 class OpenAICompatibleChatClient:
     """Dependency-free adapter for OpenAI-compatible chat completions."""
 
@@ -81,8 +126,11 @@ class OpenAICompatibleChatClient:
 
     def _post(self, payload: Dict[str, Any]) -> Tuple[Dict[str, Any], int, float]:
         encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        authorization = self.api_key.strip()
+        if not authorization.lower().startswith(("bearer ", "basic ")):
+            authorization = f"Bearer {authorization}"
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
+            "Authorization": authorization,
             "Content-Type": "application/json",
         }
         last_error: Optional[Exception] = None
@@ -233,8 +281,20 @@ class OpenAICompatibleChatClient:
         )
         try:
             parsed = _extract_json_object(raw.text)
+            corrections = _normalize_enum_arrays(
+                parsed, request.response_schema
+            )
             validate(parsed, request.response_schema)
             raw.parsed = parsed
+            if corrections:
+                raw.usage = dict(raw.usage)
+                raw.usage["local_schema_normalization"] = {
+                    "enum_array_correction_count": len(corrections),
+                    "dropped_value_count": sum(
+                        len(item["dropped_values"])
+                        for item in corrections
+                    ),
+                }
             return raw
         except SchemaValidationError as first_error:
             repair = self.generate_text(
@@ -271,6 +331,9 @@ class OpenAICompatibleChatClient:
                 )
             )
             parsed = _extract_json_object(repair.text)
+            repair_corrections = _normalize_enum_arrays(
+                parsed, request.response_schema
+            )
             validate(parsed, request.response_schema)
             repair.parsed = parsed
             repair.usage = {
@@ -278,4 +341,13 @@ class OpenAICompatibleChatClient:
                 "repair": repair.usage,
                 "repair_attempted": True,
             }
+            if repair_corrections:
+                repair.usage["local_schema_normalization"] = {
+                    "enum_array_correction_count": len(repair_corrections),
+                    "dropped_value_count": sum(
+                        len(item["dropped_values"])
+                        for item in repair_corrections
+                    ),
+                    "applied_after_model_repair": True,
+                }
             return repair

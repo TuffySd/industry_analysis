@@ -25,6 +25,7 @@ import json
 import os
 import openai
 import logging
+import re
 
 # 触发记忆压缩的历史消息数阈値
 HISTORY_COMPRESSION_THRESHOLD = 20
@@ -89,6 +90,301 @@ def clean_storage_report_output(text: str) -> str:
         if not any(marker in line.lower() for marker in internal_markers)
     ]
     return "\n".join(visible_lines).strip()
+
+
+def _is_transient_model_stream_error(error: Exception) -> bool:
+    """Return whether a model-stream failure is safe to retry internally."""
+    message = str(error).lower()
+    transient_markers = (
+        "peer closed connection",
+        "incomplete chunked read",
+        "remoteprotocolerror",
+        "readerror",
+        "connection reset",
+        "connection_lost",
+        "timed out",
+        "timeout",
+        "temporarily unavailable",
+        "server disconnected",
+    )
+    return any(marker in message for marker in transient_markers)
+
+
+async def _stream_agent_messages_with_retry(
+    agent: ReActAgent,
+    prompt_msg: Msg,
+    *,
+    max_attempts: int = 3,
+):
+    """Retry hidden storage-report drafting after transient gateway failures.
+
+    Storage-report prose is withheld until the final audit passes, so retrying a
+    failed drafting turn cannot duplicate visible prose. Host-prepared tool and
+    chart events are emitted outside this helper and therefore remain exactly
+    once from the frontend's perspective.
+    """
+    for attempt in range(1, max_attempts + 1):
+        try:
+            async for item in stream_printing_messages(
+                agents=[agent],
+                coroutine_task=agent(prompt_msg),
+            ):
+                yield item
+            return
+        except Exception as error:
+            if attempt >= max_attempts or not _is_transient_model_stream_error(error):
+                raise
+            delay = float(attempt)
+            logging.warning(
+                "Transient storage-report model stream failure; retrying "
+                "attempt %s/%s after %.1fs: %s",
+                attempt + 1,
+                max_attempts,
+                delay,
+                error,
+            )
+            await asyncio.sleep(delay)
+
+
+async def _collect_agent_text(agent: ReActAgent, prompt: str) -> str:
+    """Run an internal repair turn and retain only its latest text response."""
+    latest = ""
+    repair_msg = Msg(name="user", content=prompt, role="user")
+    async for msg_chunk, _ in _stream_agent_messages_with_retry(
+        agent,
+        repair_msg,
+    ):
+        content = getattr(msg_chunk, "content", None)
+        if isinstance(content, str) and content.strip():
+            latest = content
+        elif isinstance(content, list):
+            for block in content:
+                block_dict = block if isinstance(block, dict) else block.__dict__
+                if block_dict.get("type") == "text" and str(
+                    block_dict.get("text") or ""
+                ).strip():
+                    latest = str(block_dict.get("text"))
+    return latest.strip()
+
+
+def _replace_report_from_chapter(
+    report_text: str,
+    replacement: str,
+    chapter_index: int,
+) -> str:
+    marker = re.compile(rf"^##\s+{chapter_index}[.、]\s+", re.M)
+    original_match = marker.search(report_text)
+    replacement_match = marker.search(replacement)
+    if replacement_match is None:
+        return report_text
+    clean_replacement = replacement[replacement_match.start() :].strip()
+    if original_match is None:
+        return report_text.rstrip() + "\n\n" + clean_replacement
+    return report_text[: original_match.start()].rstrip() + "\n\n" + clean_replacement
+
+
+def _storage_structure_repair_prompt(
+    theme_id: str,
+    audit: Dict[str, Any],
+    evidence_contract: str,
+) -> tuple[int, str]:
+    from src.tools.local_tools.storage_industry_report_tools import (
+        list_storage_report_themes,
+    )
+
+    theme = next(
+        item
+        for item in list_storage_report_themes()
+        if item.get("theme_id") == theme_id
+    )
+    indexes = [
+        int(item["index"])
+        for item in audit.get("missing_chapters") or []
+    ] + [
+        int(item["chapter_index"])
+        for item in audit.get("missing_sections") or []
+    ] + [
+        int(item["chapter_index"])
+        for item in audit.get("missing_subsections") or []
+    ]
+    start_index = min(indexes) if indexes else len(theme["outline"])
+    remaining = theme["outline"][start_index - 1 :]
+    lines = [
+        "<system-hint>",
+        "上一版报告因输出长度或章节遗漏未通过宿主完整性门禁。",
+        f"仅输出从第 {start_index} 章开始直到最后一章的替换正文；",
+        "不要重复标题、目录、图表目录和执行摘要，不要解释修订过程，",
+        "不要调用新工具。必须用 Markdown 二级标题输出一级章、三级标题输出二级节，",
+        "并完成下列所有章节与小节。所有定量主张继续受证据账本约束。",
+        "",
+    ]
+    for index, chapter in enumerate(remaining, start_index):
+        lines.append(f"## {index}. {chapter['title']}")
+        for section_index, section in enumerate(chapter.get("sections") or [], 1):
+            lines.append(f"### {index}.{section_index} {section['title']}")
+            lines.append("必交付：" + "；".join(section.get("required_outputs") or []))
+            for subsection_index, subsection in enumerate(
+                section.get("subsections") or [], 1
+            ):
+                lines.append(
+                    f"#### {index}.{section_index}.{subsection_index} "
+                    f"{subsection['title']}"
+                )
+                lines.append(
+                    "必交付："
+                    + "；".join(subsection.get("required_outputs") or [])
+                )
+    lines.extend(["", evidence_contract, "</system-hint>"])
+    return start_index, "\n".join(lines)
+
+
+def _storage_staged_report_prompt(
+    theme_id: str,
+    start_chapter: int,
+    end_chapter: int,
+    target_chars: int,
+    evidence_contract: str,
+    *,
+    include_front_matter: bool = False,
+    include_final_sections: bool = False,
+) -> str:
+    """Build one bounded writing assignment for a reference-scale report."""
+    from src.tools.local_tools.storage_industry_report_tools import (
+        list_storage_report_themes,
+    )
+
+    theme = next(
+        item
+        for item in list_storage_report_themes()
+        if item.get("theme_id") == theme_id
+    )
+    outline = theme["outline"]
+    selected = outline[start_chapter - 1 : end_chapter]
+    lines = [
+        "<system-hint>",
+        "本报告采用宿主分段写作，以达到参考报告的章节密度和篇幅。",
+        f"本轮只输出第 {start_chapter}—{end_chapter} 章"
+        + ("以及报告前置部分" if include_front_matter else "")
+        + ("以及结尾专项章节" if include_final_sections else "")
+        + "；不要输出其他章节，不要解释写作过程，不要调用工具。",
+        f"本部分中文有效正文不少于 {target_chars} 字。每个三级小节都必须形成"
+        "证据—机制—判断—条件的完整分析链，禁止用提纲、短句罗列或重复句凑篇幅。",
+        "不要自行输出任何 JSON、ECharts 配置或 industry-chart 代码块；标准图表由宿主插入。",
+        "定量事实只能来自证据账本；不得补写工具中没有的产品容量、市场份额、"
+        "正常区间、预测值或贡献拆分。需要定量对比时优先使用已经计算的结果。",
+        "本部分至少输出 2 个与章节结论直接相关的 Markdown 对比表。",
+        "",
+    ]
+    if include_front_matter:
+        lines.extend(
+            [
+                "从 `# 存储行业深度分析报告` 开始，依次输出研究范围与数据截止日、",
+                "`## 目录`、完整三级目录、图表目录、`## 执行摘要`，再写本轮章节。",
+                f"目录必须列出全部 {len(outline)} 章及每章的二级节，不能只列本轮章节。",
+                "",
+            ]
+        )
+    for index, chapter in enumerate(selected, start_chapter):
+        lines.append(f"## {index}. {chapter['title']}")
+        lines.append("本章目标：" + str(chapter.get("objective") or ""))
+        lines.append(
+            "本章必交付："
+            + "；".join(chapter.get("required_outputs") or [])
+        )
+        for section_index, section in enumerate(
+            chapter.get("sections") or [], 1
+        ):
+            lines.append(f"### {index}.{section_index} {section['title']}")
+            lines.append("必答：" + "；".join(section.get("questions") or []))
+            lines.append(
+                "必交付："
+                + "；".join(section.get("required_outputs") or [])
+            )
+            for subsection_index, subsection in enumerate(
+                section.get("subsections") or [], 1
+            ):
+                lines.append(
+                    f"#### {index}.{section_index}.{subsection_index} "
+                    f"{subsection['title']}"
+                )
+                lines.append("三级小节目标：" + str(subsection["purpose"]))
+                lines.append(
+                    "三级小节必交付："
+                    + "；".join(subsection.get("required_outputs") or [])
+                )
+        lines.append("")
+    if include_final_sections:
+        required_final_sections = list(
+            (theme.get("quality_gates") or {}).get(
+                "required_final_sections"
+            )
+            or ["情景展望", "风险提示", "数据来源与口径"]
+        )
+        lines.extend(
+            [
+                f"在第 {len(outline)} 章后依次输出独立二级标题："
+                + "、".join(f"`## {title}`" for title in required_final_sections)
+                + "。情景展望必须写基准/乐观/审慎情景的触发条件，",
+                "但不得编造概率或预测数值；数据来源至少列出本轮各类数据、资讯和公司披露。",
+                "",
+            ]
+        )
+    lines.extend([evidence_contract, "</system-hint>"])
+    return "\n".join(lines)
+
+
+def _storage_report_stage_plan(
+    theme_id: str,
+) -> list[tuple[int, int, int, bool]]:
+    """Partition any compiled outline into three balanced writing stages."""
+    from src.tools.local_tools.storage_industry_report_tools import (
+        list_storage_report_themes,
+    )
+
+    theme = next(
+        item
+        for item in list_storage_report_themes()
+        if item.get("theme_id") == theme_id
+    )
+    outline = list(theme.get("outline") or [])
+    if not outline:
+        return []
+    stage_count = min(3, len(outline))
+    boundaries = [0]
+    for index in range(1, stage_count):
+        boundary = round(index * len(outline) / stage_count)
+        boundaries.append(max(boundaries[-1] + 1, boundary))
+    boundaries.append(len(outline))
+
+    chapter_weights = []
+    for chapter in outline:
+        sections = list(chapter.get("sections") or [])
+        subsection_count = sum(
+            len(section.get("subsections") or []) for section in sections
+        )
+        chapter_weights.append(max(1.0, 1.0 + len(sections) + subsection_count * 0.4))
+    total_weight = sum(chapter_weights)
+    target_min = int(
+        (theme.get("quality_gates") or {}).get("target_length_min_chars")
+        or 18000
+    )
+    total_target = max(target_min, len(outline) * 3000)
+    stages: list[tuple[int, int, int, bool]] = []
+    for stage_index, (left, right) in enumerate(
+        zip(boundaries, boundaries[1:])
+    ):
+        group_weight = sum(chapter_weights[left:right])
+        raw_target = total_target * group_weight / total_weight
+        target_chars = max(4500, int(round(raw_target / 500.0)) * 500)
+        stages.append(
+            (
+                left + 1,
+                right,
+                target_chars,
+                stage_index == stage_count - 1,
+            )
+        )
+    return stages
 
 class OneAgent:
     """
@@ -350,6 +646,28 @@ class OneAgent:
         skill_prompt_md = tool_service.get_skill_prompt(active_skill) if active_skill else ""
         if active_skill and not skill_prompt_md:
             logging.info(f"   ⚠️ active_skill={active_skill} 对应 SKILL.md 读取失败或为空")
+        if active_skill == "generate-storage-industry-report":
+            runtime_adapter_path = os.path.join(
+                tools_dir,
+                "runtime-adapters",
+                "generate-storage-industry-report.md",
+            )
+            try:
+                with open(runtime_adapter_path, "r", encoding="utf-8") as handle:
+                    runtime_adapter = handle.read().strip()
+                if not runtime_adapter:
+                    raise ValueError("runtime adapter is empty")
+                skill_prompt_md = (
+                    skill_prompt_md.rstrip()
+                    + "\n\n"
+                    + runtime_adapter
+                    + "\n"
+                )
+            except (OSError, ValueError) as exc:
+                raise RuntimeError(
+                    "存储行业报告运行时适配层不可用："
+                    f"{runtime_adapter_path}"
+                ) from exc
 
         # 加载本轮命中 skill 对应的 MCP 工具（needed_mcp 在工具注册段已收集）
         mcp_tools_loaded = []
@@ -533,11 +851,169 @@ class OneAgent:
         previous_thinking = ""  # Track thinking content
         storage_final_only = active_skill == "generate-storage-industry-report"
         storage_latest_text = ""
+        storage_stage_plan: list[tuple[int, int, int, bool]] = []
 
-        async for msg_chunk, is_last in stream_printing_messages(
+        # 存储报告的演示数据和标准图表均为本地确定性函数。宿主在第一次模型
+        # 推理前一次性完成这些调用，同时照常向前端发送 TOOL_USE / TOOL_RESULT，
+        # 避免每个固定工具都消耗一次远程模型往返。模型只承担基于证据包写作。
+        if storage_final_only:
+            from src.tools.local_tools.storage_industry_report_tools import (
+                is_successful_report_chart_response,
+                is_successful_storage_tool_response,
+                prepare_storage_report_runtime_inputs,
+                record_storage_tool_evidence,
+                render_storage_evidence_contract,
+                report_chart_spec_from_response,
+                storage_tool_response_payload,
+                validate_report_chart_evidence,
+            )
+
+            evidence_ledger = react_agent._storage_report_evidence_ledger
+            called_report_tools = react_agent._storage_report_called_tools
+            built_chart_specs = react_agent._storage_report_chart_specs
+            prepared_evidence: list[dict[str, Any]] = []
+            storage_stage_plan = _storage_report_stage_plan(
+                storage_report_theme_id or ""
+            )
+            if not storage_stage_plan:
+                raise RuntimeError("存储行业报告蓝图未生成可执行章节")
+            for index, prepared_call in enumerate(
+                prepare_storage_report_runtime_inputs(
+                    storage_report_theme_id or ""
+                ),
+                1,
+            ):
+                tool_name = str(prepared_call["name"])
+                tool_input = dict(prepared_call["arguments"])
+                response = prepared_call["response"]
+                payload = storage_tool_response_payload(response)
+                tool_id = f"host-storage-{index:02d}-{tool_name}"
+                tool_event = {
+                    "type": "tool_use",
+                    "id": tool_id,
+                    "name": tool_name,
+                    "displayName": get_tool_display_name(tool_name),
+                    "input": tool_input,
+                }
+                logging.info({json.dumps(tool_event, ensure_ascii=False)})
+                yield (
+                    "\n\n__TOOL_USE__"
+                    + json.dumps(tool_event, ensure_ascii=False)
+                    + "__\n\n"
+                )
+                sent_tool_events.add(tool_id)
+
+                accepted = False
+                if (
+                    tool_name == "report_chart_build"
+                    and is_successful_report_chart_response(response)
+                ):
+                    chart_spec = report_chart_spec_from_response(response)
+                    unsupported = (
+                        validate_report_chart_evidence(
+                            chart_spec, evidence_ledger
+                        )
+                        if chart_spec
+                        else [{"reason": "图表结构不可解析"}]
+                    )
+                    if chart_spec and not unsupported:
+                        if chart_spec.get("chart_id") not in {
+                            item.get("chart_id") for item in built_chart_specs
+                        }:
+                            built_chart_specs.append(chart_spec)
+                        called_report_tools.add(tool_name)
+                        accepted = True
+                    else:
+                        payload = {
+                            "status": "error",
+                            "data": None,
+                            "warnings": ["预制图表未通过证据一致性校验"],
+                            "unsupported_values": unsupported,
+                        }
+                elif is_successful_storage_tool_response(response):
+                    record_storage_tool_evidence(
+                        evidence_ledger, tool_name, response
+                    )
+                    called_report_tools.add(tool_name)
+                    accepted = True
+                    prepared_evidence.append(
+                        {
+                            "tool": tool_name,
+                            "request_id": payload.get("request_id"),
+                            "as_of_date": payload.get("as_of_date"),
+                            "published_at": payload.get("published_at"),
+                            "data": payload.get("data"),
+                        }
+                    )
+
+                tool_output = json.dumps(payload, ensure_ascii=False)
+                tool_result = {
+                    "type": "tool_result",
+                    "id": tool_id,
+                    "name": tool_name,
+                    "output": tool_output,
+                }
+                yield (
+                    "\n\n__TOOL_RESULT__"
+                    + json.dumps(tool_result, ensure_ascii=False)
+                    + "__\n\n"
+                )
+                sent_tool_results.add(tool_id)
+                tool_calls.append(
+                    {
+                        "tool_id": tool_id,
+                        "tool_name": tool_name,
+                        "tool_input": tool_input,
+                        "tool_output": tool_output,
+                        "host_prepared": True,
+                        "accepted": accepted,
+                    }
+                )
+
+            await react_agent.memory.add(
+                Msg(
+                    name="user",
+                    role="user",
+                    content=(
+                        "<system-hint>宿主已完成本轮全部固定证据、计算与图表准备，"
+                        "对应工具事件已发送给前端。不要重复调用工具；等待并严格执行"
+                        "下一条分段写作指令。下列 JSON 是本轮可用证据原文，定量"
+                        "事实不得超出其中数值及宿主证据账本。\n"
+                        + json.dumps(prepared_evidence, ensure_ascii=False)
+                        + "\n预制图表ID："
+                        + "、".join(
+                            str(item.get("chart_id") or "")
+                            for item in built_chart_specs
+                        )
+                        + "</system-hint>"
+                    ),
+                )
+            )
+            await react_agent.memory.add(
+                Msg(
+                    name="user",
+                    role="user",
+                    content=_storage_staged_report_prompt(
+                        storage_report_theme_id or "",
+                        storage_stage_plan[0][0],
+                        storage_stage_plan[0][1],
+                        storage_stage_plan[0][2],
+                        render_storage_evidence_contract(evidence_ledger),
+                        include_front_matter=True,
+                        include_final_sections=storage_stage_plan[0][3],
+                    ),
+                )
+            )
+
+        message_stream = (
+            _stream_agent_messages_with_retry(react_agent, user_msg)
+            if storage_final_only
+            else stream_printing_messages(
                 agents=[react_agent],
                 coroutine_task=react_agent(user_msg),
-        ):
+            )
+        )
+        async for msg_chunk, is_last in message_stream:
             # print(msg_chunk)
             if not hasattr(msg_chunk, 'content'):
                 continue
@@ -721,7 +1197,180 @@ class OneAgent:
         if storage_final_only:
             full_assistant_response = clean_storage_report_output(storage_latest_text)
             if full_assistant_response:
-                yield full_assistant_response
+                from src.tools.local_tools.storage_industry_report_tools import (
+                    audit_storage_report_output,
+                    extract_report_chart_blocks,
+                    remove_unsupported_numeric_sentences,
+                    render_report_chart_block,
+                    render_storage_evidence_contract,
+                    render_storage_evidence_tables,
+                )
+                built_charts = getattr(
+                    react_agent, "_storage_report_chart_specs", []
+                )
+                evidence_ledger = getattr(
+                    react_agent, "_storage_report_evidence_ledger", None
+                )
+                evidence_contract = render_storage_evidence_contract(
+                    evidence_ledger or {"records": []}
+                )
+
+                # Generate the remaining chapter groups as bounded assignments.
+                # Replacing from the group's first chapter also makes the merge
+                # deterministic if a model accidentally wrote beyond its range.
+                for (
+                    start_chapter,
+                    end_chapter,
+                    target_chars,
+                    include_final,
+                ) in storage_stage_plan[1:]:
+                    staged_text = clean_storage_report_output(
+                        await _collect_agent_text(
+                            react_agent,
+                            _storage_staged_report_prompt(
+                                storage_report_theme_id or "",
+                                start_chapter,
+                                end_chapter,
+                                target_chars,
+                                evidence_contract,
+                                include_final_sections=include_final,
+                            ),
+                        )
+                    )
+                    full_assistant_response = _replace_report_from_chapter(
+                        full_assistant_response,
+                        staged_text,
+                        start_chapter,
+                    )
+
+                def attach_missing_charts(report: str) -> str:
+                    existing = {
+                        str(chart.get("chart_id") or "")
+                        for _, _, chart in extract_report_chart_blocks(report)
+                    }
+                    missing = [
+                        chart
+                        for chart in built_charts
+                        if chart.get("chart_id") not in existing
+                    ]
+                    if not missing:
+                        return report
+                    return report.rstrip() + (
+                        "\n\n## 附录：标准图表\n\n"
+                        + "\n\n".join(
+                            render_report_chart_block(chart) for chart in missing
+                        )
+                    )
+
+                # Model-written chart payloads are not trusted as render input.
+                # Remove them and attach only host-built, evidence-validated specs.
+                for start, end, _ in reversed(
+                    extract_report_chart_blocks(full_assistant_response)
+                ):
+                    full_assistant_response = (
+                        full_assistant_response[:start].rstrip()
+                        + "\n\n"
+                        + full_assistant_response[end:].lstrip()
+                    )
+
+                def attach_evidence_tables(report: str) -> str:
+                    if "## 附录：核心数据表" in report:
+                        return report
+                    return (
+                        report.rstrip()
+                        + "\n\n"
+                        + render_storage_evidence_tables()
+                    )
+
+                full_assistant_response = attach_evidence_tables(
+                    full_assistant_response
+                )
+                full_assistant_response = remove_unsupported_numeric_sentences(
+                    full_assistant_response, evidence_ledger
+                )
+
+                # A long reference-scale report can exceed one model turn.  The
+                # body is withheld from the frontend until deterministic heading
+                # coverage passes; an internal continuation replaces the first
+                # incomplete chapter instead of exposing a truncated draft.
+                for _ in range(2):
+                    full_assistant_response = attach_missing_charts(
+                        full_assistant_response
+                    )
+                    audit = audit_storage_report_output(
+                        full_assistant_response,
+                        storage_report_theme_id or "",
+                        evidence_ledger,
+                    )
+                    if not (
+                        audit.get("missing_chapters")
+                        or audit.get("missing_sections")
+                        or audit.get("missing_subsections")
+                    ):
+                        break
+                    start_index, repair_prompt = _storage_structure_repair_prompt(
+                        storage_report_theme_id or "",
+                        audit,
+                        render_storage_evidence_contract(
+                            evidence_ledger or {"records": []}
+                        ),
+                    )
+                    replacement = clean_storage_report_output(
+                        await _collect_agent_text(react_agent, repair_prompt)
+                    )
+                    full_assistant_response = _replace_report_from_chapter(
+                        full_assistant_response,
+                        replacement,
+                        start_index,
+                    )
+
+                full_assistant_response = attach_evidence_tables(
+                    full_assistant_response
+                )
+                full_assistant_response = remove_unsupported_numeric_sentences(
+                    full_assistant_response, evidence_ledger
+                )
+                full_assistant_response = attach_missing_charts(
+                    full_assistant_response
+                )
+                final_audit = audit_storage_report_output(
+                    full_assistant_response,
+                    storage_report_theme_id or "",
+                    evidence_ledger,
+                )
+                react_agent._storage_report_final_audit = final_audit
+                if not final_audit.get("passed"):
+                    logging.error(
+                        "Storage report blocked by final quality gate: %s",
+                        json.dumps(final_audit, ensure_ascii=False),
+                    )
+                    full_assistant_response = (
+                        "# 存储行业深度分析报告\n\n"
+                        "本次报告未通过完整性与证据一致性校验，系统已阻止交付。"
+                        "请重新生成；内部质量审计未通过的草稿不会展示。"
+                    )
+                    yield full_assistant_response
+                else:
+                    chart_blocks = extract_report_chart_blocks(
+                        full_assistant_response
+                    )
+                    cursor = 0
+                    for start, end, chart in chart_blocks:
+                        if start > cursor:
+                            yield full_assistant_response[cursor:start]
+                        chart_event = {
+                            "type": "report_chart",
+                            "contract": "industry-report-chart/v1",
+                            "chart": chart,
+                        }
+                        yield (
+                            "\n\n__REPORT_CHART__"
+                            + json.dumps(chart_event, ensure_ascii=False)
+                            + "__\n\n"
+                        )
+                        cursor = end
+                    if cursor < len(full_assistant_response):
+                        yield full_assistant_response[cursor:]
 
         # ===== Step 6: 保存完整交互到记忆 =====
         if full_assistant_response and self.memory_manager:
@@ -832,7 +1481,7 @@ class AgentFactory:
             base_prompt += (
                 "\n\n## 宿主已预加载的存储行业分析方法资料\n"
                 "以下内容由宿主通过 storage_analysis_reference_get 成功读取。"
-                "无需重复读取这六项；scope-and-ontology、distillation-provenance "
+                "无需重复读取这七项；scope-and-ontology、distillation-provenance "
                 "仍按需调用工具获取。\n\n"
                 f"{load_storage_analysis_method_pack()}"
             )
@@ -849,6 +1498,11 @@ class AgentFactory:
         think_bool = False
         if active_skill in ["ipmp_demand_query","org_info_query", "dining_application","document_format_conversion","text_to_image","translation_text","image_to_image","travel_apply","travel_apply_query","travel_pending_approval_query","meetingroom_booking","schedule_booking","meetingroom_search","meetingroom_modify","meetingroom_cancel","schedule_modify","schedule_cancel","leave_application","leave_approval","leave_history","todo_summary","document_checking","smart_navigation","meeting_minutes","navigate_ppt","panda_agent_public_account_summary","panda_agent_normal_task","profile_management","rpa_management","generate-storage-industry-report"]: # 0518
             think_bool = True
+        # 存储行业报告已由宿主预加载蓝图、工具阶段门禁、证据账本和最终审计
+        # 显式编排。额外的模型 thinking 流会在大提示下显著增加首 token 延迟，
+        # 且推理内容本来也不会展示，因此关闭它以提高长报告链路稳定性。
+        if active_skill == "generate-storage-industry-report":
+            think_bool = False
         model_name_value = settings.DASHSCOPE_MODEL
         api_key_value = settings.DASHSCOPE_API_KEY
         Authorization_value = settings.DASHSCOPE_API_KEY
@@ -899,7 +1553,16 @@ class AgentFactory:
 
         if active_skill == "generate-storage-industry-report":
             from src.tools.local_tools.storage_industry_report_tools import (
+                create_storage_evidence_ledger,
+                get_storage_report_quality_gates,
+                is_successful_report_chart_response,
+                is_successful_storage_tool_response,
+                record_storage_tool_evidence,
+                report_chart_spec_from_response,
+                report_chart_evidence_error,
+                render_storage_evidence_contract,
                 required_storage_report_tools,
+                validate_report_chart_evidence,
             )
 
             required_report_tools = required_storage_report_tools(
@@ -907,7 +1570,15 @@ class AgentFactory:
             )
             called_report_tools: set[str] = set()
             agent._storage_report_called_tools = called_report_tools
+            built_chart_specs: list[dict[str, Any]] = []
+            agent._storage_report_chart_specs = built_chart_specs
+            evidence_ledger = create_storage_evidence_ledger()
+            agent._storage_report_evidence_ledger = evidence_ledger
             delivery_gate_injected = False
+            quality_gates = get_storage_report_quality_gates(
+                storage_report_theme_id or ""
+            )
+            minimum_charts = int(quality_gates.get("minimum_charts") or 0)
 
             async def guide_storage_report_tools(_agent, kwargs):
                 nonlocal delivery_gate_injected
@@ -922,15 +1593,28 @@ class AgentFactory:
                             "user",
                         )
                     )
+                elif len(built_chart_specs) < minimum_charts:
+                    await _agent.memory.add(
+                        Msg(
+                            "user",
+                            "<system-hint>证据工具已齐备，但图表交付尚未完成。"
+                            f"蓝图要求至少 {minimum_charts} 张可渲染图表，当前已构建 "
+                            f"{len(built_chart_specs)} 张。请继续逐张调用 report_chart_build，"
+                            "每张图必须使用已核验数据并带来源；不要输出最终报告。"
+                            "</system-hint>",
+                            "user",
+                        )
+                    )
                 elif not delivery_gate_injected:
                     await _agent.memory.add(
                         Msg(
                             "user",
-                            "<system-hint>证据工具已经齐备。现在必须按已选主题蓝图"
-                            "逐章检查：每章必答问题、证据要求、分析方法和必交付结果"
-                            "是否全部完成，并核对定量展示、表格、来源、风险和篇幅门禁。"
-                            "未通过门禁先修订，禁止输出缩略版或通用三段式报告。"
-                            "最终只输出报告正文。</system-hint>",
+                            "<system-hint>证据工具已经齐备。宿主将按章节分段生成"
+                            "参考报告尺度的正文；本轮严格执行最新的分段写作指令，"
+                            "不要越界输出其他章节。每章仍须完成蓝图规定的必答问题、"
+                            "分析方法和必交付结果，禁止输出缩略版或通用三段式报告。\n\n"
+                            f"{render_storage_evidence_contract(evidence_ledger)}"
+                            "</system-hint>",
                             "user",
                         )
                     )
@@ -940,8 +1624,28 @@ class AgentFactory:
             def record_storage_report_tool(_agent, kwargs, output):
                 tool_call = kwargs.get("tool_call") or {}
                 tool_name = tool_call.get("name")
-                if tool_name in required_report_tools:
+                if tool_name == "report_chart_build" and is_successful_report_chart_response(output):
+                    chart_spec = report_chart_spec_from_response(output)
+                    unsupported = (
+                        validate_report_chart_evidence(chart_spec, evidence_ledger)
+                        if chart_spec
+                        else []
+                    )
+                    if chart_spec and unsupported:
+                        return report_chart_evidence_error(
+                            chart_spec, unsupported
+                        )
+                    if chart_spec and chart_spec.get("chart_id") not in {
+                        item.get("chart_id") for item in built_chart_specs
+                    }:
+                        built_chart_specs.append(chart_spec)
                     called_report_tools.add(tool_name)
+                elif is_successful_storage_tool_response(output):
+                    if tool_name in required_report_tools:
+                        called_report_tools.add(tool_name)
+                    record_storage_tool_evidence(
+                        evidence_ledger, str(tool_name), output
+                    )
                 return output
 
             agent.register_instance_hook(

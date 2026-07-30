@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import html
+import json
 import math
 import textwrap
 from pathlib import Path
@@ -20,9 +21,13 @@ from docx.shared import Inches, Pt, RGBColor
 
 
 DOCS = Path(__file__).resolve().parent
+PROJECT_ROOT = DOCS.parent
 DOCX_PATH = DOCS / "project-owner-guide.docx"
+MARKDOWN_PATH = DOCS / "project-owner-guide.md"
 SVG_PATH = DOCS / "industry-analysis-pipeline-long.svg"
 PNG_PATH = DOCS / "industry-analysis-pipeline-long.png"
+THEME_TABLE_START = "<!-- GENERATED_THEME_TABLE_START -->"
+THEME_TABLE_END = "<!-- GENERATED_THEME_TABLE_END -->"
 
 NAVY = "0B2545"
 BLUE = "2E74B5"
@@ -37,6 +42,149 @@ MUTED = "5B6573"
 WHITE = "FFFFFF"
 ORANGE = "E58F3C"
 GREEN = "2E8B70"
+
+
+def _load_json_if_present(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+REPORT_COUNT = sum(
+    path.suffix.lower() in {".pdf", ".docx"}
+    for path in (PROJECT_ROOT / "reports").glob("**/*")
+    if path.is_file()
+)
+PER_REPORT_BUNDLES = [
+    _load_json_if_present(path)
+    for path in (PROJECT_ROOT / "work/per-report").glob("*.json")
+]
+METHOD_CARD_COUNT = sum(
+    len((bundle.get("methods") or {}).get("cards") or [])
+    for bundle in PER_REPORT_BUNDLES
+)
+BLUEPRINT_DATA = _load_json_if_present(
+    PROJECT_ROOT / "work/cross-report/report-blueprints.json"
+)
+MATURITY_DATA = _load_json_if_present(
+    PROJECT_ROOT / "work/cross-report/distillation-maturity.json"
+)
+REFERENCE_BENCHMARK = MATURITY_DATA.get("reference_benchmark") or {}
+THEME_ASSETS = list(BLUEPRINT_DATA.get("themes") or [])
+THEME_COUNT = len(THEME_ASSETS)
+TARGET_LENGTH_MIN = min(
+    (
+        int((theme.get("quality_gates") or {}).get("target_length_min_chars") or 0)
+        for theme in THEME_ASSETS
+        if int((theme.get("quality_gates") or {}).get("target_length_min_chars") or 0) > 0
+    ),
+    default=0,
+)
+TARGET_LENGTH_MAX = max(
+    (
+        int((theme.get("quality_gates") or {}).get("target_length_max_chars") or 0)
+        for theme in THEME_ASSETS
+    ),
+    default=0,
+)
+REPORT_COUNT_TEXT = str(REPORT_COUNT) if REPORT_COUNT else "动态"
+METHOD_CARD_COUNT_TEXT = str(METHOD_CARD_COUNT) if METHOD_CARD_COUNT else "动态"
+THEME_COUNT_TEXT = str(THEME_COUNT) if THEME_COUNT else "动态"
+TARGET_LENGTH_TEXT = (
+    f"{TARGET_LENGTH_MIN // 1000}k—{TARGET_LENGTH_MAX // 1000}k"
+    if TARGET_LENGTH_MIN and TARGET_LENGTH_MAX
+    else "按样本反推"
+)
+REFERENCE_MEDIAN_TEXT = (
+    f"{int(REFERENCE_BENCHMARK.get('median_chars')):,}字 / "
+    f"{int(REFERENCE_BENCHMARK.get('median_pages'))}页"
+    if REFERENCE_BENCHMARK.get("median_chars")
+    and REFERENCE_BENCHMARK.get("median_pages")
+    else "按本轮样本统计"
+)
+
+
+def _theme_rows() -> list[list[str]]:
+    rows: list[list[str]] = []
+    for theme in THEME_ASSETS:
+        gates = theme.get("quality_gates") or {}
+        minimum = int(gates.get("target_length_min_chars") or 0)
+        maximum = int(gates.get("target_length_max_chars") or 0)
+        length = (
+            f"{minimum // 1000}k—{maximum // 1000}k"
+            if minimum and maximum
+            else "按样本反推"
+        )
+        rows.append(
+            [
+                str(theme.get("name") or theme.get("theme_id") or "未命名主题"),
+                str(theme.get("description") or "由全文方法信号和跨报告支撑确定"),
+                length,
+                f"{len(theme.get('outline') or [])}章",
+            ]
+        )
+    return rows or [["由蒸馏生成", "按当前参考资料集合提炼同粒度决策主题", "按样本反推", "动态"]]
+
+
+def _graphic_theme_rows() -> list[tuple[str, str, str, str, str]]:
+    """Return current blueprint themes for the long graphic without fixed taxonomy."""
+
+    accents = [BLUE, TEAL, GREEN, ORANGE, NAVY]
+    rows: list[tuple[str, str, str, str, str]] = []
+    for index, values in enumerate(_theme_rows(), 1):
+        title, description, length, _chapter_count = values
+        rows.append(
+            (
+                f"{index:02d}",
+                title,
+                description,
+                f"{length} 字" if length != "按样本反推" else length,
+                accents[(index - 1) % len(accents)],
+            )
+        )
+    return rows
+
+
+def sync_markdown_theme_table() -> None:
+    """Keep the owner Markdown aligned with the current compiled blueprint."""
+
+    if not MARKDOWN_PATH.is_file():
+        return
+    text = MARKDOWN_PATH.read_text(encoding="utf-8")
+    start = text.find(THEME_TABLE_START)
+    end = text.find(THEME_TABLE_END)
+    if start < 0 or end < 0 or end < start:
+        raise RuntimeError("Owner guide is missing generated theme table markers")
+    lines = [
+        THEME_TABLE_START,
+        "| 主题 ID | 用户看到的方向 | 主要回答什么 | 目标篇幅 |",
+        "|---|---|---|---:|",
+    ]
+    for theme in THEME_ASSETS:
+        gates = theme.get("quality_gates") or {}
+        minimum = int(gates.get("target_length_min_chars") or 0)
+        maximum = int(gates.get("target_length_max_chars") or 0)
+        length = (
+            f"{minimum:,}—{maximum:,} 字"
+            if minimum and maximum
+            else "按样本反推"
+        )
+        decision = str(
+            (theme.get("scope_boundary") or {}).get("primary_decision_task")
+            or theme.get("description")
+            or "由章节蓝图规定"
+        ).replace("|", "｜")
+        theme_id = str(theme.get("theme_id") or "未命名").replace("|", "｜")
+        name = str(theme.get("name") or "未命名主题").replace("|", "｜")
+        lines.append(f"| `{theme_id}` | {name} | {decision} | {length} |")
+    if not THEME_ASSETS:
+        lines.append("| `pending` | 等待蒸馏 | 由当前参考报告集合生成 | 按样本反推 |")
+    lines.append(THEME_TABLE_END)
+    replacement = "\n".join(lines)
+    updated = text[:start] + replacement + text[end + len(THEME_TABLE_END):]
+    MARKDOWN_PATH.write_text(updated, encoding="utf-8")
 
 
 def _rgb(hex_value: str) -> RGBColor:
@@ -330,7 +478,7 @@ class GuideBuilder:
 
         props = doc.core_properties
         props.title = "Industry Analysis 项目 Owner 讲解手册"
-        props.subject = "从 8 份参考报告到可运行的存储行业研究报告 Skill"
+        props.subject = "从多篇参考报告到可运行的存储行业研究报告 Skill"
         props.author = "Industry Analysis Project"
         props.keywords = "industry analysis, skill distillation, IntelligentOffice, owner guide"
 
@@ -474,7 +622,7 @@ class GuideBuilder:
         p = self.doc.add_paragraph()
         p.paragraph_format.space_before = Pt(54)
         p.paragraph_format.space_after = Pt(12)
-        run = p.add_run("OWNER GUIDE  /  v1.0")
+        run = p.add_run("OWNER GUIDE  /  v1.2")
         _set_font(run, size=10, bold=True, color=TEAL)
 
         p = self.doc.add_paragraph()
@@ -488,7 +636,9 @@ class GuideBuilder:
 
         p = self.doc.add_paragraph()
         p.paragraph_format.space_after = Pt(30)
-        run = p.add_run("从 8 份参考报告到可运行的存储行业研究报告 Skill")
+        run = p.add_run(
+            f"从多篇参考报告到可运行的存储行业研究报告 Skill（当前批次 {REPORT_COUNT_TEXT} 份）"
+        )
         _set_font(run, size=13, color=MUTED)
 
         table = self.doc.add_table(rows=1, cols=1)
@@ -518,7 +668,7 @@ class GuideBuilder:
         r = p.add_run("产品 · 研发 · 算法 · 研究 · 测试 · 管理人员")
         _set_font(r, size=11, color=DARK)
         p = self.doc.add_paragraph()
-        r = p.add_run("2026-07-29  ·  industry_analysis")
+        r = p.add_run("2026-07-30  ·  industry_analysis")
         _set_font(r, size=9, color=MUTED)
 
     def build(self) -> None:
@@ -531,16 +681,20 @@ class GuideBuilder:
             "这不是一个超长 Prompt，而是一条“参考报告 → 方法资产 → 可移植 Skill → 运行时证据 → 完整报告”的工程化闭环。",
         )
         self.metric_row([
-            ("8", "参考报告", "PDF 样本"),
-            ("35", "方法卡", "可回溯证据"),
-            ("5", "主题蓝图", "差异化目录"),
-            ("20k+", "目标正文", "参考篇幅折算"),
+            (REPORT_COUNT_TEXT, "当前报告", "数量可扩展"),
+            (METHOD_CARD_COUNT_TEXT, "方法卡", "由本轮产物读取"),
+            (THEME_COUNT_TEXT, "主题蓝图", "同粒度决策视角"),
+            (TARGET_LENGTH_TEXT, "目标正文", "参考篇幅折算"),
         ])
+        self.paragraph(
+            f"本轮参考集合中位篇幅：{REFERENCE_MEDIAN_TEXT}；样本数量、主题数量和篇幅门槛均从当前产物读取，不是代码常量。",
+            color=MUTED,
+        )
         self.heading("为什么要做", level=2)
         for item in [
             "通用模型常退化为“周期—供需—建议”三段式，缺少成熟报告的目录、研究方法和多维论证。",
             "工具取得的数据容易停留在罗列层，不能自然转化为章节判断、表格、测算和风险边界。",
-            "过去默认 2,500—4,000 字，远低于 8 份参考报告 18,770—57,721 字、27—82 页的成熟度。",
+            "过去默认 2,500—4,000 字，远低于专业参考报告的真实篇幅和目录成熟度。",
         ]:
             self.bullet(item)
         self.heading("两套系统、一个闭环", level=2)
@@ -569,7 +723,7 @@ class GuideBuilder:
         self.heading("两条链路", level=2)
         self.callout(
             "离线链路",
-            "8 份 PDF → 登记去重 → 解析规范化 → 单篇画像/方法卡 → 跨报告方法库/主题蓝图 → 编译验证 → 原子发布。",
+            "多篇 PDF/DOCX（数量可变）→ 登记去重 → 解析规范化 → 单篇画像/方法卡 → 跨报告方法库/主题蓝图 → 编译验证 → 原子发布。",
             BLUE,
         )
         self.callout(
@@ -590,18 +744,22 @@ class GuideBuilder:
         self.heading("离线蒸馏 Pipeline", kicker="03 · Offline Distillation")
         stages = [
             ["1", "预检与登记", "校验目录/Schema/LLM；按内容哈希去重", "work/registry/documents.json"],
-            ["2", "解析规范化", "PDF/DOCX → span、页码、统一正文", "work/normalized/<id>.json"],
-            ["3", "单篇画像", "主次主题、目录职责、论证流、展项、篇幅", "work/per-report/<id>.json"],
+            ["2", "解析规范化", "PDF/DOCX → span、目录层级、表格/图表、页码", "work/normalized/<id>.json"],
+            ["3", "单篇画像", "全文主题、目录职责、论证流、视觉模式、篇幅", "work/per-report/<id>.json"],
             ["4", "方法卡", "分块提取分析方法并绑定 evidence_ids", "work/stage-cache/<id>/..."],
             ["5", "跨报告合成", "归一方法、骨架、推理和质量规则", "work/cross-report/method-library.json"],
-            ["6", "主题蓝图", "聚类主题，生成章节级交付合同", "work/cross-report/report-blueprints.json"],
-            ["7", "验证与编译", "能力校验、敏感扫描、原子发布", "dist/generate-storage-industry-report/"],
+            ["6", "主题蓝图", "按同粒度决策任务归类，生成章节级合同", "work/cross-report/report-blueprints.json"],
+            ["7", "成熟度门禁", "检查目录、图表、方法锚点、主题边界与篇幅", "work/cross-report/distillation-maturity.json"],
+            ["8", "编译与部署", "编译 Skill；精确镜像校验后原子切换并回滚", "dist/ → IntelligentOffice Skill"],
         ]
         self.table(["阶段", "名称", "做什么", "关键产物"], stages, [0.55, 1.15, 2.55, 2.25], 8.1)
         self.heading("入口与可靠性", level=2)
         self.bullet("总入口：src/industry_skill_distiller/pipeline.py::DistillationPipeline.run")
         self.bullet("解析降级：Docling → pypdf → pdftotext；失败文档进入 quarantine。")
-        self.bullet("增量能力：按 provider、model、prompt、schema 和文档哈希隔离缓存。")
+        self.bullet("缓存失效：文件哈希之外还校验 normalized schema、parser contract 和完整规范化文档哈希。")
+        self.bullet("受控并发：报告级最多 3 路并行；单篇 profile → method cards 顺序不变，合成顺序确定。")
+        self.bullet("增量能力：按 provider、model、prompt、schema 和文档哈希隔离阶段缓存。")
+        self.bullet("跨报告蓝图区分原始模型缓存与本地后处理缓存；目录恢复、证据对齐或门禁算法升级时，无需重复昂贵的全文模型调用。")
         self.bullet("审计能力：runs/<run_id>.json 与 work/llm-calls/<run_id>.json。")
         self.callout("Owner 关注点", "Pipeline 的价值不只在最终 SKILL.md，而在中间产物足够结构化，可以回答“这条规则来自哪里、为什么进入运行时”。")
 
@@ -614,8 +772,8 @@ class GuideBuilder:
                 ["主题与目标", "primary/secondary themes、objective、audience", "决定报告方向和读者口径"],
                 ["结构", "section_roles、chapter_patterns", "保留目录和章节职责"],
                 ["问题与论证", "core_questions、argument_flow", "形成问题树和证据→判断链"],
-                ["展项与文风", "exhibit_patterns、writing_style", "约束表格、测算和成熟表达"],
-                ["统计与溯源", "字符数、页数、evidence_ids", "推导篇幅并回溯来源"],
+                ["展项与文风", "exhibit_patterns、visual patterns、writing_style", "约束图表、测算和成熟表达"],
+                ["统计与溯源", "目录层级、视觉数量、字符数、页数、evidence_ids", "推导结构/篇幅门禁并回溯来源"],
             ],
             [1.2, 2.8, 2.5],
         )
@@ -624,12 +782,12 @@ class GuideBuilder:
             "Method cards：可复用的分析动作，如周期定位、量价拆分、市场空间测算和公司比较。",
             "Method library：跨报告共识、适用条件、推理模式、写作规则和能力需求。",
             "Theme blueprints：每个主题的完整目录，以及逐章问题、证据、方法和必交付结果。",
-            "Quality gates：把参考报告篇幅、章节、表格、定量展示和来源数量转成机器可执行门槛。",
+            "Quality gates：把参考报告一至三级目录、篇幅、图表、表格、定量展示和来源数量转成机器可执行门槛。",
         ]:
             self.bullet(item)
         self.callout(
             "真正影响 LLM 的机制",
-            "运行时不是简单读取历史报告，而是确定性注入六类方法资料和唯一主题蓝图；工具 hook 还会阻止证据未齐时提前交付。",
+            "运行时不是简单读取历史报告，而是确定性注入方法资料、唯一主题蓝图和宿主 adapter；工具 hook 与最终审计共同阻止证据或结构未齐时提前交付。",
             ORANGE,
         )
         self.paragraph("Report profile 位置：work/per-report/<document_id>.json 的 profile 字段；分阶段缓存位于 work/stage-cache/<document_id>/profile.json。", color=MUTED)
@@ -638,12 +796,13 @@ class GuideBuilder:
         self.heading("在线报告生成流程", kicker="05 · Runtime")
         runtime = [
             ["1", "意图命中", "IntentEngine → FINANCE.STORAGE_INDUSTRY_REPORT → Skill"],
-            ["2", "主题门禁", "泛化请求返回 5 主题；明确方向直接路由；序号可多轮恢复"],
+            ["2", "主题门禁", "泛化请求返回本轮候选主题；明确方向直接路由；序号可多轮恢复"],
             ["3", "方法预加载", "宿主注入骨架、维度、来源、推理、写作和质量资料"],
             ["4", "蓝图锁定", "唯一主题的章节级交付合同高优先级注入"],
-            ["5", "ReAct 取证", "调用新闻、快照、序列、披露和计算工具"],
-            ["6", "交付门禁", "检查必需工具与每章必交付结果；不合格继续修订"],
-            ["7", "前端输出", "过程正文/推理隐藏；工具事件可见；最后只发正式正文"],
+            ["5", "确定性取证", "宿主准备新闻、快照、序列、披露、计算和图表；同步证据账本与前端工具事件"],
+            ["6", "分阶段生成", "按蓝图动态拆分长文批次；瞬时断流有限重试；逐项生成一至三级目录"],
+            ["7", "交付门禁", "确定性补齐数据表/来源；审计结构、证据、图表、篇幅和数值"],
+            ["8", "前端输出", "过程正文/推理隐藏；工具事件可见；图表走 CUSTOM；最后只发正式正文"],
         ]
         self.table(["步", "节点", "运行行为"], runtime, [0.55, 1.25, 4.7], 8.5)
         self.heading("前端事件策略", level=2)
@@ -654,26 +813,20 @@ class GuideBuilder:
                 ["过程性正文", "否", "只保留最后一轮文本"],
                 ["工具调用", "是", "__TOOL_USE__ JSON 事件"],
                 ["工具结果", "是", "__TOOL_RESULT__ JSON 事件"],
-                ["最终报告", "是", "clean_storage_report_output 清洗后发送"],
+                ["结构化图表", "是", "industry-report-chart/v1 → CUSTOM 事件"],
+                ["最终报告", "是", "最终审计通过后清洗并发送"],
             ],
             [1.4, 1.1, 4.0],
         )
         self.paragraph("主代码：intelligentoffice/src/intent/one_agent.py；主题与本地工具：intelligentoffice/src/tools/local_tools/storage_industry_report_tools.py。", color=MUTED)
 
         self.page_break()
-        self.heading("五类主题蓝图", kicker="06 · Topic Routing")
-        themes = [
-            ["周期供需与投资价值", "价格、库存、供需拐点、盈利弹性与投资映射", "21k—30k", "7章"],
-            ["AI/HBM 技术演进", "内存墙、技术路线、需求测算、竞争与价值迁移", "21k—30k", "7章"],
-            ["国产替代与产业链", "原厂、控制器、模组、设备材料与替代节奏", "21k—30k", "7章"],
-            ["数据存储技术与2030", "介质、架构、软件定义、安全、绿色和生态", "22k—32k", "7章"],
-            ["行业全景与竞争格局", "定义、规模、供需、技术、应用、厂商和中国市场", "20k—28k", "8章"],
-        ]
-        self.table(["方向", "核心问题", "目标正文", "目录"], themes, [1.65, 3.25, 1.0, 0.6], 8.2)
+        self.heading("主题化报告蓝图", kicker="06 · Topic Routing")
+        self.table(["方向", "核心问题", "目标正文", "目录"], _theme_rows(), [1.65, 3.25, 1.0, 0.6], 8.0)
         self.heading("为什么必须先问主题", level=2)
-        self.paragraph("8 份报告同属存储行业，但研究目的并不相同。先锁定主题，才能确定正确的问题树、目录、证据工具和篇幅；否则模型只能生成折中的万能短报告。")
+        self.paragraph("多篇报告即使同属存储行业，研究目的也不相同。候选主题统一按研究视角和核心决策任务划分；单项技术、年份或头部观点通常降级为小节。主题由全文分块信号和跨报告支撑共同确认，不能只依赖标题或摘要。")
         self.heading("运行规则", level=2)
-        self.numbered("用户只说“生成存储报告”：展示五个方向并等待选择，本轮不取数。")
+        self.numbered("用户只说“生成存储报告”：展示本轮蓝图中的候选方向并等待选择，本轮不取数。")
         self.numbered("请求带唯一方向词：直接匹配主题，不追加无意义确认。")
         self.numbered("用户回复“2/第二个”：结合历史澄清文案恢复 Skill 与主题。")
         self.numbered("多主题同时命中：不擅自合并，继续要求用户明确主线。")
@@ -689,17 +842,29 @@ class GuideBuilder:
                 ["market_data.series", "market_data_series", "价格、库存、规模的趋势判断"],
                 ["company_filings.search", "company_filings_search", "厂商披露、资本开支和经营变化"],
                 ["calculation.evaluate", "calculation_evaluate", "增速、份额、弹性和情景计算"],
+                ["report_chart.compose", "report_chart_build", "生成前端可验证渲染的结构化图表"],
             ],
             [1.9, 2.0, 2.6],
         )
         self.heading("门禁不是一句提示", level=2)
         for item in [
-            "主题所需工具未齐：pre_reasoning hook 明确提示继续取证，禁止输出最终报告。",
-            "工具齐备：注入逐章检查提示，核对问题、证据、分析和必交付结果。",
-            "成熟度：主题独立约束 7—8 章、20k—32k 字、4—7 项定量展示、5—7 张表、7—10 条来源。",
-            "输出：最终正文必须包含情景/趋势展望、风险提示和数据来源与口径。",
+            "主题所需能力未齐：宿主不进入长文写作；固定证据、计算和标准图表一次准备并写入请求级账本。",
+            "结构：本版主题必须完整覆盖 5 个一级章、12—15 个二级节和 4—10 个三级小节。",
+            "成熟度：按主题要求 18k—37k 有效正文、至少 12 个可渲染图表、3 个表格和 15—20 条来源。",
+            "证据：正文数值和图表数值均需在账本中；来源索引由宿主按实际固定数据集附加。",
+            "输出：最终审计失败只给阻断提示，内部半成品不向前端展示。",
         ]:
             self.bullet(item)
+        self.callout(
+            "本轮真实 API 验证",
+            "27,626 字；28 个工具调用事件均含参数；12 个结构化图表事件；5 章 / 12 节 / 4 个三级小节无缺失；运行错误 0；最终审计通过。",
+            GREEN,
+        )
+        self.callout(
+            "自动化回归",
+            "本轮蒸馏 pipeline 45 项测试、IntelligentOffice 存储报告专项 28 项测试全部通过；测试数量仅代表当前代码快照。",
+            BLUE,
+        )
         self.callout(
             "当前演示边界",
             "本机新闻、行情和披露工具返回固定场景数据，适合验证交互与报告生成；生产化应保持 capability contract 不变，替换为获批真实数据适配器。",
@@ -715,9 +880,11 @@ class GuideBuilder:
             ["蒸馏 Prompt", "src/industry_skill_distiller/distill/prompts.py"],
             ["数据 Schema", "schemas/*.json"],
             ["Skill 编译", "src/industry_skill_distiller/compile/compiler.py"],
+            ["Skill 原子部署", "src/industry_skill_distiller/compile/deployer.py"],
             ["能力契约", "mcp/contracts/tools.json"],
             ["可移植 Skill", "dist/generate-storage-industry-report/"],
             ["IO 内嵌 Skill", "intelligentoffice/src/tools/skills/generate-storage-industry-report/"],
+            ["IO 运行适配", "intelligentoffice/src/tools/runtime-adapters/generate-storage-industry-report.md"],
             ["主题与本地工具", "intelligentoffice/src/tools/local_tools/storage_industry_report_tools.py"],
             ["Agent 主链路", "intelligentoffice/src/intent/one_agent.py"],
         ]
@@ -738,12 +905,12 @@ class GuideBuilder:
         self.numbered("把参考 PDF/DOCX 放入 reports/。")
         self.numbered("调整 config/pipeline.example.json，并通过环境变量设置内部 LLM 网关信息。")
         self.numbered("执行 PYTHONPATH=src ./.venv/bin/python -m industry_skill_distiller run --config config/pipeline.example.json。")
-        self.numbered("检查 runs、work/cross-report 和 dist 产物，再同步经过审核的 Skill 到 IntelligentOffice。")
+        self.numbered("检查 runs、work/cross-report 和 dist 产物；门禁通过后由部署器原子同步到 IntelligentOffice。")
         self.heading("演示服务", level=2)
         self.callout("启动", "cd intelligentoffice\n./.venv/bin/python server.py\n默认监听 http://127.0.0.1:9000，API 文档通常位于 /docs。", TEAL)
         self.heading("推荐演示脚本", level=2)
         self.numbered("输入“帮我生成一份存储报告”，展示主题澄清且没有工具调用。")
-        self.numbered("回复“2”或直接请求 AI/HBM 方向，展示主题被锁定。")
+        self.numbered("回复任一候选序号，或直接点名当前蓝图中的某个方向，展示主题被锁定。")
         self.numbered("展示前端持续收到 tool_use/tool_result，而不出现冗长中间正文。")
         self.numbered("最后展示完整目录、章节、表格、来源和风险。")
 
@@ -753,13 +920,13 @@ class GuideBuilder:
         for item in [
             "本机数据工具是固定演示场景，不等同于生产数据源。",
             "轻量 PDF 解析对复杂表格、图片和版面语义仍有损失；高质量重蒸馏建议使用 Docling。",
-            "主题范围由当前 8 份样本决定；新主题需要补样本、重蒸馏和评审。",
+            "主题范围由当前 reports/ 资料集合决定；增删样本后需要重蒸馏和评审。",
             "长报告仍可能章节不均衡，质量门禁需要配合自动评分和抽样人工复核。",
         ]:
             self.bullet(item)
         self.heading("产品化优先级", level=2)
         for item in [
-            "接入获批真实数据源，保持 5 个 capability contract 稳定。",
+            "接入获批真实数据源，保持 6 个 capability contract 稳定。",
             "增加章节覆盖率、证据覆盖率、数字一致性、来源新鲜度和篇幅合规自动评分。",
             "建立参考报告增量进入—研究复核—Skill 版本发布的治理流程。",
             "前端强化主题选择、工具状态和报告下载，持续隐藏内部提示与思考。",
@@ -772,7 +939,7 @@ class GuideBuilder:
         self.heading("五分钟讲解话术与 FAQ", kicker="11 · Talk Track")
         talk = [
             ["第1分钟", "问题", "通用模型会写文字，但不会自然继承专业报告的方法与成熟度。"],
-            ["第2分钟", "离线", "8 份报告拆成 span、画像和方法卡，再归纳成方法库与 5 套主题蓝图。"],
+            ["第2分钟", "离线", "数量可变的参考报告拆成 span、画像和方法卡，再归纳成方法库与主题蓝图。"],
             ["第3分钟", "在线", "用户先选主题，系统注入章节合同，并要求工具证据齐备。"],
             ["第4分钟", "体验", "前端看得到工具状态，看不到冗长过程；最后只有正式正文。"],
             ["第5分钟", "价值", "方法可版本化、审计和复用；真实数据源与新行业可按契约替换。"],
@@ -829,7 +996,11 @@ def _svg_round_rect(x, y, w, h, fill, stroke="none", radius=26, stroke_width=2):
 
 
 def build_svg() -> None:
-    width, height = 1600, 7200
+    themes = _graphic_theme_rows()
+    theme_section_y = 4875
+    runtime_section_y = 5055 + 175 * len(themes)
+    footer_y = runtime_section_y + 1350
+    width, height = 1600, footer_y + 390
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
         '<defs><style>text{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif}.small{letter-spacing:1.5px}</style>',
@@ -838,17 +1009,17 @@ def build_svg() -> None:
         f'<rect width="{width}" height="{height}" fill="#{PALE_BLUE}"/>',
         '<rect x="0" y="0" width="1600" height="620" fill="url(#hero)"/>',
         _svg_text(110, 110, "INDUSTRY ANALYSIS · PROJECT OWNER MAP", 24, "8FD3DE", 700),
-        _svg_text(110, 225, "从 8 份参考报告", 64, WHITE, 700),
+        _svg_text(110, 225, "从多篇参考报告", 64, WHITE, 700),
         _svg_text(110, 315, "到可运行的行业报告 Skill", 64, WHITE, 700),
         _svg_text(110, 405, "离线蒸馏方法，在线获取事实；用主题、证据和质量门禁约束最终输出。", 30, "D8E6F2", 400),
         _svg_round_rect(110, 485, 335, 78, TEAL),
-        _svg_text(278, 536, "8 份参考报告", 26, WHITE, 700, "middle"),
+        _svg_text(278, 536, f"{REPORT_COUNT_TEXT} 份当前报告", 26, WHITE, 700, "middle"),
         _svg_round_rect(465, 485, 300, 78, BLUE),
-        _svg_text(615, 536, "35 张方法卡", 26, WHITE, 700, "middle"),
+        _svg_text(615, 536, f"{METHOD_CARD_COUNT_TEXT} 张方法卡", 26, WHITE, 700, "middle"),
         _svg_round_rect(785, 485, 300, 78, ORANGE),
-        _svg_text(935, 536, "5 套主题蓝图", 26, WHITE, 700, "middle"),
+        _svg_text(935, 536, f"{THEME_COUNT_TEXT} 套主题蓝图", 26, WHITE, 700, "middle"),
         _svg_round_rect(1105, 485, 385, 78, GREEN),
-        _svg_text(1298, 536, "20k—32k 字目标正文", 25, WHITE, 700, "middle"),
+        _svg_text(1298, 536, f"{TARGET_LENGTH_TEXT} 字目标正文", 25, WHITE, 700, "middle"),
     ]
 
     # Section 1: two systems
@@ -890,7 +1061,8 @@ def build_svg() -> None:
         ("4", "方法卡", "按 span 分块提取可复用分析动作，并绑定 evidence_ids。", "work/stage-cache/<id>/method-cards-*.json", TEAL),
         ("5", "跨报告方法库", "归一分析维度、骨架、推理模式、写作与质量规则。", "work/cross-report/method-library.json", ORANGE),
         ("6", "主题化蓝图", "按研究目的聚类；生成每章问题、证据、方法和必交付结果。", "work/cross-report/report-blueprints.json", ORANGE),
-        ("7", "编译与原子发布", "能力校验、敏感扫描、references 编排、manifest 与稳定版本替换。", "dist/generate-storage-industry-report/", GREEN),
+        ("7", "成熟度门禁", "检查画像、目录与视觉继承，以及主题边界、跨报告支撑和质量阈值。", "work/cross-report/distillation-maturity.json", GREEN),
+        ("8", "编译与原子发布", "能力校验、敏感扫描、references 编排、manifest 与稳定版本替换。", "dist/generate-storage-industry-report/", GREEN),
     ]
     y = 1500
     for num, title, desc, artifact, accent in stages:
@@ -901,22 +1073,22 @@ def build_svg() -> None:
         parts.append(_svg_text(250, y + 120, desc, 24, DARK, 400, max_units=90))
         parts.append(_svg_round_rect(250, y + 175, 1090, 45, LIGHT_BLUE, radius=12))
         parts.append(_svg_text(275, y + 207, artifact, 20, BLUE, 700))
-        if num != "7":
+        if num != "8":
             parts.append(f'<path d="M800 {y+250} L800 {y+290}" stroke="#{CYAN}" stroke-width="6"/>')
             parts.append(f'<path d="M785 {y+275} L800 {y+292} L815 {y+275}" fill="none" stroke="#{CYAN}" stroke-width="6"/>')
         y += 290
 
     # Distilled assets.
-    sec_y = 3605
+    sec_y = 3895
     parts += [
         _svg_text(110, sec_y, "03", 30, TEAL, 700),
         _svg_text(175, sec_y, "蒸馏资产如何影响 LLM 输出", 46, NAVY, 700),
-        _svg_text(175, sec_y + 55, "不是“请参考八份报告”，而是把成熟度拆成五层可执行约束。", 26, MUTED, 400),
+        _svg_text(175, sec_y + 55, "不是笼统地“参考这些报告”，而是把成熟度拆成五层可执行约束。", 26, MUTED, 400),
     ]
     layers = [
         ("主题选择层", "先选研究问题，避免万能模板", BLUE),
         ("章节合同层", "每章都有目标、问题、证据、方法和必交付结果", TEAL),
-        ("证据能力层", "蓝图绑定 capability；hook 阻止证据未齐时交付", GREEN),
+        ("证据能力层", "宿主按 capability 准备事实、计算、图表和请求级账本", GREEN),
         ("成熟度门禁", "篇幅、章节、表格、定量展示和来源数量可检查", ORANGE),
         ("输出治理层", "隐藏中间过程、保留工具状态、只交付正式正文", NAVY),
     ]
@@ -930,18 +1102,11 @@ def build_svg() -> None:
         y += 150
 
     # Themes.
-    sec_y = 4585
+    sec_y = theme_section_y
     parts += [
         _svg_text(110, sec_y, "04", 30, TEAL, 700),
-        _svg_text(175, sec_y, "五个主题：泛化请求先澄清，明确方向直接路由", 43, NAVY, 700),
+        _svg_text(175, sec_y, f"{THEME_COUNT_TEXT} 套主题蓝图：泛化请求先澄清，明确方向直接路由", 43, NAVY, 700),
         _svg_text(175, sec_y + 55, "同属存储行业，不同报告的主线、目录和证据要求并不相同。", 26, MUTED, 400),
-    ]
-    themes = [
-        ("01", "周期供需与投资价值", "价格 · 库存 · 供需拐点 · 盈利弹性", "21k—30k 字", BLUE),
-        ("02", "AI/HBM 技术演进", "内存墙 · 技术路线 · 需求测算 · 价值迁移", "21k—30k 字", TEAL),
-        ("03", "国产替代与产业链", "原厂 · 控制器 · 模组 · 设备材料 · 替代节奏", "21k—30k 字", GREEN),
-        ("04", "数据存储技术与 2030", "介质 · 架构 · 软件定义 · 安全 · 绿色", "22k—32k 字", ORANGE),
-        ("05", "行业全景与竞争格局", "定义 · 规模 · 供需 · 技术 · 应用 · 厂商", "20k—28k 字", NAVY),
     ]
     y = sec_y + 125
     for num, title, desc, length, accent in themes:
@@ -949,25 +1114,26 @@ def build_svg() -> None:
         parts.append(_svg_round_rect(165, y + 30, 95, 95, accent, radius=20))
         parts.append(_svg_text(212, y + 91, num, 28, WHITE, 700, "middle"))
         parts.append(_svg_text(295, y + 56, title, 29, NAVY, 700))
-        parts.append(_svg_text(295, y + 105, desc, 22, MUTED, 400))
+        parts.append(_svg_text(295, y + 105, desc, 22, MUTED, 400, max_units=55))
         parts.append(_svg_round_rect(1190, y + 48, 220, 58, LIGHT_BLUE, radius=16))
         parts.append(_svg_text(1300, y + 87, length, 22, BLUE, 700, "middle"))
         y += 175
 
     # Runtime.
-    sec_y = 5640
+    sec_y = runtime_section_y
     parts += [
         _svg_text(110, sec_y, "05", 30, TEAL, 700),
         _svg_text(175, sec_y, "在线 Runtime：从用户请求到 final-only 报告", 44, NAVY, 700),
-        _svg_text(175, sec_y + 55, "主题门禁、确定性预加载、ReAct 取证和前端事件策略共同工作。", 26, MUTED, 400),
+        _svg_text(175, sec_y + 55, "主题门禁、确定性取证、分章写作、最终审计和前端事件策略共同工作。", 26, MUTED, 400),
     ]
     steps = [
         ("用户请求", "我要生成存储报告", BLUE),
-        ("主题路由", "泛化请求 → 5 选 1；明确请求 → 唯一蓝图", TEAL),
+        ("主题路由", "泛化请求 → 候选主题选择；明确请求 → 唯一蓝图", TEAL),
         ("方法预加载", "6 类 reference + 章节级蓝图注入 system prompt", TEAL),
-        ("工具取证", "新闻 · 快照 · 序列 · 披露 · 计算", GREEN),
-        ("质量门禁", "逐章检查 + 篇幅/表格/来源/定量展示", ORANGE),
-        ("最终交付", "工具事件可见；中间正文隐藏；只发正式报告", NAVY),
+        ("确定性取证", "事实 · 计算 · 标准图表 → 请求级证据账本", GREEN),
+        ("分章写作", "按蓝图生成长文；瞬时模型断流有限重试", GREEN),
+        ("质量门禁", "结构/篇幅/图表/表格/来源/数值逐项审计", ORANGE),
+        ("最终交付", "工具事件可见；图表走 CUSTOM；只发审计通过正文", NAVY),
     ]
     y = sec_y + 130
     for idx, (title, desc, accent) in enumerate(steps, 1):
@@ -982,17 +1148,17 @@ def build_svg() -> None:
 
     # Footer panels.
     parts += [
-        _svg_round_rect(110, 6810, 660, 250, NAVY, radius=28),
-        _svg_text(150, 6865, "OWNER 讲解重点", 23, "8FD3DE", 700),
-        _svg_text(150, 6920, "这是一条可审计的方法工程流水线，", 27, WHITE, 700),
-        _svg_text(150, 6965, "不是把历史报告塞进一个大 Prompt。", 27, WHITE, 700),
-        _svg_text(150, 7015, "方法可复用，事实可替换，质量可门禁。", 22, "D8E6F2", 400),
-        _svg_round_rect(830, 6810, 660, 250, WHITE, ORANGE, 28, 3),
-        _svg_text(870, 6865, "当前边界", 23, ORANGE, 700),
-        _svg_text(870, 6920, "本机数据工具为固定演示场景；", 26, NAVY, 700),
-        _svg_text(870, 6965, "生产化需按 capability contract 接入真实数据。", 23, NAVY, 700),
-        _svg_text(870, 7015, "代码地图与运行手册详见 project-owner-guide.docx", 20, MUTED, 400),
-        _svg_text(800, 7155, "industry_analysis · Owner Materials · 2026-07-29", 20, MUTED, 400, "middle"),
+        _svg_round_rect(110, footer_y, 660, 250, NAVY, radius=28),
+        _svg_text(150, footer_y + 55, "OWNER 讲解重点", 23, "8FD3DE", 700),
+        _svg_text(150, footer_y + 110, "这是一条可审计的方法工程流水线，", 27, WHITE, 700),
+        _svg_text(150, footer_y + 155, "不是把历史报告塞进一个大 Prompt。", 27, WHITE, 700),
+        _svg_text(150, footer_y + 205, "方法可复用，事实可替换，质量可门禁。", 22, "D8E6F2", 400),
+        _svg_round_rect(830, footer_y, 660, 250, WHITE, ORANGE, 28, 3),
+        _svg_text(870, footer_y + 55, "当前边界", 23, ORANGE, 700),
+        _svg_text(870, footer_y + 110, "本机数据工具为固定演示场景；", 26, NAVY, 700),
+        _svg_text(870, footer_y + 155, "生产化需按 capability contract 接入真实数据。", 23, NAVY, 700),
+        _svg_text(870, footer_y + 205, "代码地图与运行手册详见 project-owner-guide.docx", 20, MUTED, 400),
+        _svg_text(800, footer_y + 345, "industry_analysis · Owner Materials · 2026-07-30", 20, MUTED, 400, "middle"),
         "</svg>",
     ]
     SVG_PATH.write_text("\n".join(parts), encoding="utf-8")
@@ -1033,15 +1199,19 @@ def _rounded(draw, box, radius, fill, outline=None, width=1):
 
 
 def build_png() -> None:
-    W, H = 1600, 7200
+    themes = _graphic_theme_rows()
+    theme_section_y = 4845
+    runtime_section_y = 5025 + 175 * len(themes)
+    footer_y = runtime_section_y + 1380
+    W, H = 1600, footer_y + 390
     img = Image.new("RGB", (W, H), _hex(PALE_BLUE))
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, W, 620), fill=_hex(NAVY))
     _pil_text(d, (110, 85), "INDUSTRY ANALYSIS · PROJECT OWNER MAP", 24, "8FD3DE", bold=True)
-    _pil_text(d, (110, 175), "从 8 份参考报告", 64, WHITE, bold=True)
+    _pil_text(d, (110, 175), "从多篇参考报告", 64, WHITE, bold=True)
     _pil_text(d, (110, 265), "到可运行的行业报告 Skill", 64, WHITE, bold=True)
     _pil_text(d, (110, 390), "离线蒸馏方法，在线获取事实；用主题、证据和质量门禁约束最终输出。", 30, "D8E6F2")
-    metrics = [(110, 335, TEAL, "8 份参考报告"), (465, 300, BLUE, "35 张方法卡"), (785, 300, ORANGE, "5 套主题蓝图"), (1105, 385, GREEN, "20k—32k 字目标正文")]
+    metrics = [(110, 335, TEAL, f"{REPORT_COUNT_TEXT} 份当前报告"), (465, 300, BLUE, f"{METHOD_CARD_COUNT_TEXT} 张方法卡"), (785, 300, ORANGE, f"{THEME_COUNT_TEXT} 套主题蓝图"), (1105, 385, GREEN, f"{TARGET_LENGTH_TEXT} 字目标正文")]
     for x, w, c, t in metrics:
         _rounded(d, (x, 485, x+w, 563), 22, c)
         _pil_text(d, (x+w/2, 524), t, 25, WHITE, anchor="mm", bold=True)
@@ -1071,7 +1241,8 @@ def build_png() -> None:
         ("4", "方法卡", "按 span 分块提取可复用分析动作，并绑定 evidence_ids。", "work/stage-cache/<id>/method-cards-*.json", TEAL),
         ("5", "跨报告方法库", "归一分析维度、骨架、推理模式、写作与质量规则。", "work/cross-report/method-library.json", ORANGE),
         ("6", "主题化蓝图", "按研究目的聚类；生成每章问题、证据、方法和必交付结果。", "work/cross-report/report-blueprints.json", ORANGE),
-        ("7", "编译与原子发布", "能力校验、敏感扫描、references 编排、manifest 与稳定版本替换。", "dist/generate-storage-industry-report/", GREEN),
+        ("7", "成熟度门禁", "检查画像、目录与视觉继承，以及主题边界、跨报告支撑和质量阈值。", "work/cross-report/distillation-maturity.json", GREEN),
+        ("8", "编译与原子发布", "能力校验、敏感扫描、references 编排、manifest 与稳定版本替换。", "dist/generate-storage-industry-report/", GREEN),
     ]
     y = 1500
     for num, title, desc, artifact, accent in stages:
@@ -1082,20 +1253,20 @@ def build_png() -> None:
         _pil_text(d, (250, y+92), desc, 24, DARK, max_width=1050)
         _rounded(d, (250, y+175, 1340, y+220), 12, LIGHT_BLUE)
         _pil_text(d, (275, y+184), artifact, 20, BLUE, bold=True)
-        if num != "7":
+        if num != "8":
             d.line((800, y+250, 800, y+287), fill=_hex(CYAN), width=6)
             d.polygon([(785, y+275), (815, y+275), (800, y+292)], fill=_hex(CYAN))
         y += 290
 
-    section_title(3575, "03", "蒸馏资产如何影响 LLM 输出", "不是“请参考八份报告”，而是把成熟度拆成五层可执行约束。")
+    section_title(3865, "03", "蒸馏资产如何影响 LLM 输出", "不是笼统地“参考这些报告”，而是把成熟度拆成五层可执行约束。")
     layers = [
         ("主题选择层", "先选研究问题，避免万能模板", BLUE),
         ("章节合同层", "每章都有目标、问题、证据、方法和必交付结果", TEAL),
-        ("证据能力层", "蓝图绑定 capability；hook 阻止证据未齐时交付", GREEN),
+        ("证据能力层", "宿主按 capability 准备事实、计算、图表和请求级账本", GREEN),
         ("成熟度门禁", "篇幅、章节、表格、定量展示和来源数量可检查", ORANGE),
         ("输出治理层", "隐藏中间过程、保留工具状态、只交付正式正文", NAVY),
     ]
-    y = 3725
+    y = 4015
     for idx, (title, desc, accent) in enumerate(layers, 1):
         w = 1320 - (idx - 1)*90
         x = 140 + (idx - 1)*45
@@ -1104,35 +1275,29 @@ def build_png() -> None:
         _pil_text(d, (x+35, y+76), desc, 22, "EAF2F8")
         y += 150
 
-    section_title(4555, "04", "五个主题：泛化请求先澄清，明确方向直接路由", "同属存储行业，不同报告的主线、目录和证据要求并不相同。")
-    themes = [
-        ("01", "周期供需与投资价值", "价格 · 库存 · 供需拐点 · 盈利弹性", "21k—30k 字", BLUE),
-        ("02", "AI/HBM 技术演进", "内存墙 · 技术路线 · 需求测算 · 价值迁移", "21k—30k 字", TEAL),
-        ("03", "国产替代与产业链", "原厂 · 控制器 · 模组 · 设备材料 · 替代节奏", "21k—30k 字", GREEN),
-        ("04", "数据存储技术与 2030", "介质 · 架构 · 软件定义 · 安全 · 绿色", "22k—32k 字", ORANGE),
-        ("05", "行业全景与竞争格局", "定义 · 规模 · 供需 · 技术 · 应用 · 厂商", "20k—28k 字", NAVY),
-    ]
-    y = 4705
+    section_title(theme_section_y, "04", f"{THEME_COUNT_TEXT} 套主题蓝图：泛化请求先澄清，明确方向直接路由", "同属存储行业，不同报告的主线、目录和证据要求并不相同。")
+    y = theme_section_y + 150
     for num, title, desc, length, accent in themes:
         _rounded(d, (140, y, 1460, y+155), 24, WHITE, MID_GRAY, 2)
         _rounded(d, (165, y+30, 260, y+125), 20, accent)
         _pil_text(d, (212, y+78), num, 28, WHITE, anchor="mm", bold=True)
         _pil_text(d, (295, y+28), title, 29, NAVY, bold=True)
-        _pil_text(d, (295, y+80), desc, 22, MUTED)
+        _pil_text(d, (295, y+80), desc, 22, MUTED, max_width=820)
         _rounded(d, (1190, y+48, 1410, y+106), 16, LIGHT_BLUE)
         _pil_text(d, (1300, y+77), length, 22, BLUE, anchor="mm", bold=True)
         y += 175
 
-    section_title(5610, "05", "在线 Runtime：从用户请求到 final-only 报告", "主题门禁、确定性预加载、ReAct 取证和前端事件策略共同工作。")
+    section_title(runtime_section_y, "05", "在线 Runtime：从用户请求到 final-only 报告", "主题门禁、确定性取证、分章写作、最终审计和前端事件策略共同工作。")
     steps = [
         ("用户请求", "我要生成存储报告", BLUE),
-        ("主题路由", "泛化请求 → 5 选 1；明确请求 → 唯一蓝图", TEAL),
+        ("主题路由", "泛化请求 → 候选主题选择；明确请求 → 唯一蓝图", TEAL),
         ("方法预加载", "6 类 reference + 章节级蓝图注入 system prompt", TEAL),
-        ("工具取证", "新闻 · 快照 · 序列 · 披露 · 计算", GREEN),
-        ("质量门禁", "逐章检查 + 篇幅/表格/来源/定量展示", ORANGE),
-        ("最终交付", "工具事件可见；中间正文隐藏；只发正式报告", NAVY),
+        ("确定性取证", "事实 · 计算 · 标准图表 → 请求级证据账本", GREEN),
+        ("分章写作", "按蓝图生成长文；瞬时模型断流有限重试", GREEN),
+        ("质量门禁", "结构/篇幅/图表/表格/来源/数值逐项审计", ORANGE),
+        ("最终交付", "工具事件可见；图表走 CUSTOM；只发审计通过正文", NAVY),
     ]
-    y = 5760
+    y = runtime_section_y + 150
     for idx, (title, desc, accent) in enumerate(steps, 1):
         _rounded(d, (170, y, 1430, y+145), 24, WHITE, MID_GRAY, 2)
         _rounded(d, (110, y+30, 202, y+115), 24, accent)
@@ -1143,22 +1308,23 @@ def build_png() -> None:
             d.line((800, y+145, 800, y+175), fill=_hex(CYAN), width=5)
         y += 175
 
-    _rounded(d, (110, 6810, 770, 7060), 28, NAVY)
-    _pil_text(d, (150, 6840), "OWNER 讲解重点", 23, "8FD3DE", bold=True)
-    _pil_text(d, (150, 6895), "这是一条可审计的方法工程流水线，", 27, WHITE, bold=True)
-    _pil_text(d, (150, 6940), "不是把历史报告塞进一个大 Prompt。", 27, WHITE, bold=True)
-    _pil_text(d, (150, 6990), "方法可复用，事实可替换，质量可门禁。", 22, "D8E6F2")
-    _rounded(d, (830, 6810, 1490, 7060), 28, WHITE, ORANGE, 3)
-    _pil_text(d, (870, 6840), "当前边界", 23, ORANGE, bold=True)
-    _pil_text(d, (870, 6895), "本机数据工具为固定演示场景；", 26, NAVY, bold=True)
-    _pil_text(d, (870, 6940), "生产化需按 capability contract", 23, NAVY, bold=True)
-    _pil_text(d, (870, 6980), "接入真实数据。", 23, NAVY, bold=True)
-    _pil_text(d, (870, 7025), "详见 project-owner-guide.docx", 20, MUTED)
-    _pil_text(d, (800, 7150), "industry_analysis · Owner Materials · 2026-07-29", 20, MUTED, anchor="mm")
+    _rounded(d, (110, footer_y, 770, footer_y + 250), 28, NAVY)
+    _pil_text(d, (150, footer_y + 30), "OWNER 讲解重点", 23, "8FD3DE", bold=True)
+    _pil_text(d, (150, footer_y + 85), "这是一条可审计的方法工程流水线，", 27, WHITE, bold=True)
+    _pil_text(d, (150, footer_y + 130), "不是把历史报告塞进一个大 Prompt。", 27, WHITE, bold=True)
+    _pil_text(d, (150, footer_y + 180), "方法可复用，事实可替换，质量可门禁。", 22, "D8E6F2")
+    _rounded(d, (830, footer_y, 1490, footer_y + 250), 28, WHITE, ORANGE, 3)
+    _pil_text(d, (870, footer_y + 30), "当前边界", 23, ORANGE, bold=True)
+    _pil_text(d, (870, footer_y + 85), "本机数据工具为固定演示场景；", 26, NAVY, bold=True)
+    _pil_text(d, (870, footer_y + 130), "生产化需按 capability contract", 23, NAVY, bold=True)
+    _pil_text(d, (870, footer_y + 170), "接入真实数据。", 23, NAVY, bold=True)
+    _pil_text(d, (870, footer_y + 215), "详见 project-owner-guide.docx", 20, MUTED)
+    _pil_text(d, (800, footer_y + 340), "industry_analysis · Owner Materials · 2026-07-30", 20, MUTED, anchor="mm")
     img.save(PNG_PATH, quality=95, optimize=True)
 
 
 if __name__ == "__main__":
+    sync_markdown_theme_table()
     GuideBuilder().build()
     build_svg()
     build_png()

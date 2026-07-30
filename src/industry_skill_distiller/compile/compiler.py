@@ -69,6 +69,12 @@ REFERENCE_CATALOG = [
         "load_when": "交付前执行完整性、一致性和证据审计时",
     },
     {
+        "reference_id": "chart-rendering-contract",
+        "filename": "chart-rendering-contract.md",
+        "title": "图表渲染协议",
+        "load_when": "规划图表、构造可视化数据并向前端交付图表时",
+    },
+    {
         "reference_id": "distillation-provenance",
         "filename": "distillation-provenance.md",
         "title": "蒸馏溯源",
@@ -153,6 +159,12 @@ class SkillCompiler:
                     candidate / "references" / "report-blueprints.json",
                     blueprints,
                 )
+                atomic_write_text(
+                    candidate / "references" / "report-chart.schema.json",
+                    (self.schemas_dir / "report-chart.schema.json").read_text(
+                        encoding="utf-8"
+                    ),
+                )
                 atomic_write_json(
                     candidate / "tool-contracts" / "tools.json", contracts
                 )
@@ -230,8 +242,10 @@ class SkillCompiler:
             "明确报告目的、读者、行业范围、地域、分析基准日、预测周期、"
             "篇幅、输出语言和可用数据。若用户只要求生成存储行业报告但没有说明"
             "研究方向，必须先依据 `report-blueprints` 展示主题选项并等待用户选择；"
-            "主题未确定前不得取数或撰写正文。用户已明确周期、技术、国产替代、"
-            "市场全景或数据存储趋势等方向时，直接匹配唯一主题蓝图。",
+            "主题未确定前不得取数或撰写正文。主题统一按研究视角和核心决策任务"
+            "划分；用户已明确市场周期、技术需求、中国国产化、数据存储系统或全球"
+            "竞争等方向时，直接匹配唯一主题蓝图。AI、HBM、2030等具体技术、年份"
+            "或观点默认作为主题下的小节，不得自行提升为独立主题。",
             "",
         ]
         if profile == "portable-package":
@@ -267,12 +281,16 @@ class SkillCompiler:
                 "3. 获取资料：调用工具并建立证据账本。",
                 "4. 验证证据：检查来源、日期、单位、范围、修订和冲突。",
                 "5. 执行分析：按需读取 `reasoning-patterns`，应用选定的问题树和推理模式。",
-                "6. 撰写报告：严格按所选主题蓝图逐章完成，不得用通用三段式替代；"
+                "6. 规划图表：把 visual_requirements 作为候选池，从中选择有可比数据、"
+                "能支撑核心结论且类型匹配的项目，达到 minimum_charts 并覆盖多个核心章节；"
+                "使用 `report_chart.compose` 逐张编译为 `industry-report-chart/v1`；不得手写"
+                "任意 ECharts option 或 JavaScript。",
+                "7. 撰写报告：严格按所选主题蓝图的一至三级目录逐节完成，不得用通用三段式替代；"
                 "每章按问题、证据、比较、机制、判断、限定条件和含义组织。",
-                "7. 审计结果：统计中文有效正文字符数并逐项检查蓝图中的 "
+                "8. 审计结果：统计中文有效正文字符数并逐项检查蓝图中的 "
                 "required_outputs、quality_gates、证据覆盖率和跨章节一致性；"
                 "未通过时先修订再交付。",
-                "8. 完成交付：输出报告、执行摘要、来源、假设和信息缺口。",
+                "9. 完成交付：输出目录、报告、标准图表块、执行摘要、来源、假设和信息缺口。",
                 "",
                 "## MCP 语义能力",
                 "",
@@ -305,19 +323,21 @@ class SkillCompiler:
                 "",
                 "## 停止与降级",
                 "",
-                "当必需能力不可用、证据过期、访问被拒绝、Schema 校验失败、工具预算"
-                "耗尽或重复调用不再增加信息时，停止任务或显式降级。不得编造缺失的"
+                "当必需能力不可用、证据过期、访问被拒绝、工具预算耗尽或重复调用不再"
+                "增加信息时，停止任务或显式降级。单次 Schema 失败先修正参数并重试，"
+                "只有重复失败且无法安全修正时才停止。不得编造缺失的"
                 "新闻、市场数据、公司披露、引用或日期。",
                 "",
                 "## 输出契约",
                 "",
                 "输出以下内容：",
                 "",
-                "1. 封面信息、目录和执行摘要；摘要只能使用正文已经论证的结论。",
-                "2. 严格覆盖所选主题蓝图规定的全部一级章节和章节交付物。",
+                "1. 封面信息、完整一至三级目录和执行摘要；摘要只能使用正文已经论证的结论。",
+                "2. 严格覆盖所选主题蓝图规定的全部一级章节、二级节、三级小节和交付物。",
                 "3. 正文必须达到蓝图由同主题参考报告篇幅反推的目标字符区间；"
                 "不得自行回退为 2500—4000 字或其他数千字摘要。",
-                "4. 至少达到蓝图规定的定量展示、Markdown 表格和来源条目数量。",
+                "4. 至少达到蓝图规定的标准图表、定量展示、Markdown 表格和来源条目数量；"
+                "只原样使用 report_chart.compose 成功响应中的 data.markdown_block。",
                 "5. 单列情景假设、反方证据、风险、信息缺口及数据来源与口径。",
                 "6. 关键计算保留可复现输入；禁止用装饰性星级或无定义评分代替分析。",
                 "",
@@ -344,6 +364,8 @@ class SkillCompiler:
             lines.extend(["", "## 内嵌分析参考资料", ""])
             for name in REFERENCE_ORDER:
                 content = references[name]
+                if name == "report-blueprints.md":
+                    content = " ".join(content.splitlines())
                 lines.extend([f"### {name}", "", _without_title(content), ""])
         return "\n".join(lines).rstrip() + "\n"
 
@@ -370,6 +392,7 @@ class SkillCompiler:
             "quality-rubric.md": _list_reference(
                 "质量标准", library["quality_rules"]
             ),
+            "chart-rendering-contract.md": _chart_rendering_reference(),
             "distillation-provenance.md": _provenance_reference(
                 library, source_documents
             ),
@@ -418,6 +441,22 @@ def _dimensions_reference(library: Dict[str, Any]) -> str:
             else:
                 lines.append(str(value))
             lines.append("")
+        visual_outputs = item.get("visual_outputs", [])
+        if visual_outputs:
+            lines.extend(["### 可视化输出", ""])
+            for visual in visual_outputs:
+                lines.extend(
+                    [
+                        f"- 图形：`{visual.get('chart_type', '')}`",
+                        f"  - 分析目的：{visual.get('analytical_purpose', '')}",
+                        f"  - 标题模板：{visual.get('title_template', '')}",
+                        "  - 必需字段："
+                        + "、".join(visual.get("required_fields", [])),
+                        "  - 来源要求："
+                        + "、".join(visual.get("source_requirements", [])),
+                    ]
+                )
+            lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -438,6 +477,14 @@ def _skeletons_reference(library: Dict[str, Any]) -> str:
             f"{index}. {section}"
             for index, section in enumerate(skeleton.get("sections", []), 1)
         )
+        toc_template = skeleton.get("toc_template", [])
+        if toc_template:
+            lines.extend(["", "### 一至三级目录模板", ""])
+            for item in toc_template:
+                indent = "  " * max(0, int(item.get("level") or 1) - 1)
+                lines.append(
+                    f"{indent}- {item.get('title', '')}：{item.get('role', '')}"
+                )
         required = skeleton.get("required_dimensions", [])
         if required:
             lines.extend(
@@ -453,15 +500,30 @@ def _skeletons_reference(library: Dict[str, Any]) -> str:
 
 
 def _report_blueprints_reference(blueprints: Dict[str, Any]) -> str:
+    taxonomy = blueprints.get("theme_taxonomy") or {}
     lines = [
         "# 主题化报告蓝图",
         "",
         str(blueprints.get("clarification_prompt") or ""),
         "",
+        "## 主题分类口径",
+        "",
+        f"- 抽象轴：{taxonomy.get('abstraction_axis', '')}",
+        f"- 粒度规则：{taxonomy.get('granularity_rule', '')}",
+        f"- 具体议题政策：{taxonomy.get('specific_topic_policy', '')}",
+        "- 每个主题至少需要 "
+        f"{taxonomy.get('minimum_core_report_support', 1)} 篇全文核心支撑",
+        "",
         "主题未确定前不得开始取数或撰写。主题确定后，只执行对应蓝图。",
         "",
     ]
     for index, theme in enumerate(blueprints.get("themes", []), 1):
+        boundary = theme.get("scope_boundary") or {}
+        core_support = [
+            str(item.get("document_id") or "")
+            for item in theme.get("cross_report_support", [])
+            if item.get("support_role") == "core"
+        ]
         lines.extend(
             [
                 f"## {index}. {theme.get('name', '报告主题')}",
@@ -471,6 +533,13 @@ def _report_blueprints_reference(blueprints: Dict[str, Any]) -> str:
                 f"- 默认标题：{theme.get('default_title', '')}",
                 f"- 适用别名：{'、'.join(theme.get('aliases', []))}",
                 f"- 目标读者：{'、'.join(theme.get('target_readers', []))}",
+                f"- 核心决策任务：{boundary.get('primary_decision_task', '')}",
+                "- 纳入范围：" + "、".join(boundary.get("included_topics", [])),
+                "- 排除范围：" + "、".join(boundary.get("excluded_topics", [])),
+                "- 作为小节处理的具体议题："
+                + "、".join(boundary.get("specific_topics_as_subsections", [])),
+                f"- 与相邻主题的边界：{theme.get('differentiation', '')}",
+                f"- 全文核心支撑报告：{'、'.join(core_support)}",
                 "",
                 "### 决策问题",
                 "",
@@ -502,6 +571,43 @@ def _report_blueprints_reference(blueprints: Dict[str, Any]) -> str:
                     "",
                 ]
             )
+            for section_index, section in enumerate(
+                chapter.get("sections", []), 1
+            ):
+                lines.extend(
+                    [
+                        f"##### {chapter_index}.{section_index} "
+                        f"{section.get('title', '小节')}",
+                        "",
+                        f"- 目标：{section.get('objective', '')}",
+                        "- 必答问题：" + "；".join(section.get("questions", [])),
+                        "- 证据要求："
+                        + "；".join(section.get("evidence_requirements", [])),
+                        "- 分析方法："
+                        + "；".join(section.get("analysis_methods", [])),
+                        "- 必交付结果："
+                        + "；".join(section.get("required_outputs", [])),
+                    ]
+                )
+                for visual in section.get("visual_requirements", []):
+                    lines.append(
+                        "- 候选图表："
+                        f"`{visual.get('chart_type', '')}`；"
+                        f"目的={visual.get('analytical_purpose', '')}；"
+                        "数据=" + "、".join(visual.get("data_requirements", []))
+                        + "；来源="
+                        + "、".join(visual.get("source_requirements", []))
+                    )
+                for subsection_index, subsection in enumerate(
+                    section.get("subsections", []), 1
+                ):
+                    lines.append(
+                        f"  - {chapter_index}.{section_index}.{subsection_index} "
+                        f"{subsection.get('title', '')}："
+                        f"{subsection.get('purpose', '')}；交付="
+                        + "、".join(subsection.get("required_outputs", []))
+                    )
+                lines.append("")
         quality = theme.get("quality_gates", {})
         reference_length = quality.get("reference_length_stats", {})
         lines.extend(
@@ -518,6 +624,13 @@ def _report_blueprints_reference(blueprints: Dict[str, Any]) -> str:
                 f"- 目标篇幅：{quality.get('target_length_chars', '')}",
                 f"- 篇幅依据：{quality.get('target_length_basis', '')}",
                 f"- 一级章节不少于 {quality.get('minimum_chapters', 0)} 个",
+                f"- 必须输出目录：{'是' if quality.get('toc_required') else '否'}",
+                "- 二级节不少于 "
+                f"{quality.get('minimum_second_level_sections', 0)} 个",
+                "- 三级小节不少于 "
+                f"{quality.get('minimum_third_level_sections', 0)} 个",
+                f"- 标准图表不少于 {quality.get('minimum_charts', 0)} 个",
+                f"- 图表协议：`{quality.get('chart_contract', '')}`",
                 "- 定量展示不少于 "
                 f"{quality.get('minimum_quantitative_exhibits', 0)} 项",
                 f"- Markdown 表格不少于 {quality.get('minimum_tables', 0)} 个",
@@ -555,11 +668,64 @@ def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
         while len(section_names) < 5:
             section_names.append(f"补充分析章节{len(section_names) + 1}")
         theme_id = f"report-theme-{theme_index}"
+        fallback_source = (
+            source_document_ids[0]
+            if source_document_ids
+            else "unknown-source"
+        )
+        fallback_anchor = {
+            "document_id": fallback_source,
+            "evidence_ids": [f"{fallback_source}:profile"],
+            "method_ids": [known_dimensions[0] if known_dimensions else "fallback-method"],
+            "inherited_structure": "兼容旧方法库生成的章节结构锚点",
+        }
         outline = []
         for chapter_index, title in enumerate(section_names, 1):
+            chapter_id = f"{theme_id}-chapter-{chapter_index}"
+            sections = []
+            for section_index, suffix in enumerate(
+                ("事实基础与口径", "机制分析与判断"), 1
+            ):
+                section_id = f"{chapter_id}-section-{section_index}"
+                sections.append(
+                    {
+                        "section_id": section_id,
+                        "title": f"{title}：{suffix}",
+                        "objective": f"完成{title}中{suffix}的证据闭环。",
+                        "questions": [f"{suffix}如何支持本章结论？"],
+                        "evidence_requirements": [
+                            "至少一项带来源、口径和时点的证据"
+                        ],
+                        "analysis_methods": ["比较趋势、差异与传导机制"],
+                        "required_outputs": ["事实、机制、判断与限定条件"],
+                        "visual_requirements": [
+                            {
+                                "chart_type": (
+                                    "line" if section_index == 1 else "bar"
+                                ),
+                                "analytical_purpose": "呈现本节核心趋势或比较关系",
+                                "data_requirements": ["分类或时间维度", "可比数值"],
+                                "source_requirements": [
+                                    "来源名称",
+                                    "数据截止日",
+                                    "指标口径",
+                                ],
+                            }
+                        ],
+                        "source_anchors": [dict(fallback_anchor)],
+                        "subsections": [
+                            {
+                                "subsection_id": f"{section_id}-subsection-1",
+                                "title": f"{suffix}的关键证据",
+                                "purpose": "展开关键变量、比较基准与变化原因。",
+                                "required_outputs": ["一项细分结论及其证据"],
+                            }
+                        ],
+                    }
+                )
             outline.append(
                 {
-                    "chapter_id": f"{theme_id}-chapter-{chapter_index}",
+                    "chapter_id": chapter_id,
                     "title": str(title),
                     "objective": f"完成{title}所需的事实、机制和判断闭环。",
                     "required_dimensions": known_dimensions[:1],
@@ -572,6 +738,48 @@ def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
                     ],
                     "required_outputs": ["形成明确结论并衔接下一章节"],
                     "writing_requirements": ["先给证据和比较，再给判断"],
+                    "source_anchors": [dict(fallback_anchor)],
+                    "sections": sections,
+                }
+            )
+        fallback_heading_text = "｜".join(
+            [str(chapter.get("title") or "") for chapter in outline]
+            + [
+                str(section.get("title") or "")
+                for chapter in outline
+                for section in chapter.get("sections") or []
+            ]
+        )
+        if outline and (
+            "风险提示" not in fallback_heading_text
+            or "数据来源与口径" not in fallback_heading_text
+        ):
+            section_id = f"{theme_id}-final-boundaries-and-sources"
+            outline[-1]["sections"].append(
+                {
+                    "section_id": section_id,
+                    "title": "风险提示、数据来源与口径",
+                    "objective": "说明结论失效条件、风险触发指标及数据统计口径。",
+                    "questions": ["哪些风险会改变结论，关键数据采用什么口径？"],
+                    "evidence_requirements": ["风险触发证据及完整来源、时点和口径"],
+                    "analysis_methods": ["情景边界、反方证据和来源审计"],
+                    "required_outputs": ["风险提示", "数据来源与口径"],
+                    "visual_requirements": [],
+                    "source_anchors": [dict(fallback_anchor)],
+                    "subsections": [
+                        {
+                            "subsection_id": f"{section_id}-subsection-1",
+                            "title": "风险触发条件与结论边界",
+                            "purpose": "明确结论可能失效的条件。",
+                            "required_outputs": ["风险触发指标及影响方向"],
+                        },
+                        {
+                            "subsection_id": f"{section_id}-subsection-2",
+                            "title": "数据来源、时点与统计口径",
+                            "purpose": "说明关键数据的可比边界。",
+                            "required_outputs": ["来源清单、截止日和统计口径"],
+                        },
+                    ],
                 }
             )
         themes.append(
@@ -579,6 +787,28 @@ def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
                 "theme_id": theme_id,
                 "name": str(skeleton.get("name") or f"报告主题{theme_index}"),
                 "description": str(skeleton.get("purpose") or "行业研究报告"),
+                "abstraction_level": "domain-and-decision-task",
+                "scope_boundary": {
+                    "primary_decision_task": str(
+                        skeleton.get("purpose") or "回答一个明确的行业决策问题"
+                    ),
+                    "included_topics": ["事实基础", "传导机制", "情景判断"],
+                    "excluded_topics": ["与本研究视角无关的完整行业百科"],
+                    "specific_topics_as_subsections": [],
+                },
+                "differentiation": "以核心决策任务而非单项技术、年份或观点区分主题。",
+                "cross_report_support": [
+                    {
+                        "document_id": document_id,
+                        "support_role": "core",
+                        "whole_report_basis": [
+                            "来源报告目录覆盖该研究视角",
+                            "来源方法卡覆盖事实、机制与结论",
+                        ],
+                        "evidence_ids": [f"{document_id}:profile"],
+                    }
+                    for document_id in (source_document_ids or ["unknown-source"])
+                ],
                 "aliases": [str(skeleton.get("name") or "行业分析")],
                 "use_when": ["用户明确选择该主题"],
                 "source_document_ids": source_document_ids or ["unknown-source"],
@@ -589,10 +819,17 @@ def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
                     "核心驱动和约束是什么？",
                     "未来情景、风险和行动含义是什么？",
                 ],
-                "required_capabilities": capabilities[:1] or [
-                    "industry_news.search"
+                "required_capabilities": list(
+                    dict.fromkeys(
+                        (capabilities[:1] or ["industry_news.search"])
+                        + (["report_chart.compose"] if "report_chart.compose" in capabilities else [])
+                    )
+                ),
+                "optional_capabilities": [
+                    item
+                    for item in capabilities[1:]
+                    if item != "report_chart.compose"
                 ],
-                "optional_capabilities": capabilities[1:],
                 "outline": outline,
                 "narrative_flow": [
                     "界定范围与问题",
@@ -610,6 +847,16 @@ def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
                         "median_pages": 40,
                         "max_pages": 60,
                     },
+                    "reference_maturity_stats": {
+                        "source_count": max(1, len(source_document_ids)),
+                        "median_toc_entries": 18,
+                        "maximum_toc_depth": 2,
+                        "median_level_1_headings": 5,
+                        "median_level_2_headings": 13,
+                        "median_level_3_headings": 0,
+                        "median_body_visual_exhibits": 24,
+                        "median_table_exhibits": 2,
+                    },
                     "target_length_chars": "18000—26000字（中文有效正文）",
                     "target_length_min_chars": 18000,
                     "target_length_max_chars": 26000,
@@ -618,6 +865,20 @@ def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
                         "来源报告实际字符数和页数自动覆盖"
                     ),
                     "minimum_chapters": 5,
+                    "toc_required": True,
+                    "minimum_second_level_sections": len(outline) * 2,
+                    "minimum_third_level_sections": len(outline),
+                    "minimum_charts": 5,
+                    "chart_contract": "industry-report-chart/v1",
+                    "allowed_chart_types": [
+                        "line",
+                        "bar",
+                        "stacked_bar",
+                        "area",
+                        "pie",
+                        "scatter",
+                        "waterfall",
+                    ],
                     "minimum_quantitative_exhibits": 3,
                     "minimum_tables": 2,
                     "minimum_source_items": 5,
@@ -630,6 +891,14 @@ def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
         "clarification_prompt": (
             "用户未说明报告方向时，先展示主题选项并等待选择。"
         ),
+        "theme_taxonomy": {
+            "abstraction_axis": "domain-and-decision-task",
+            "granularity_rule": "每个主题由同粒度研究对象域与核心决策任务共同定义。",
+            "specific_topic_policy": "单项技术、年份和观点默认降级为章节或小节。",
+            "minimum_core_report_support": min(
+                2, max(1, len(source_document_ids))
+            ),
+        },
         "themes": themes,
     }
 
@@ -651,6 +920,39 @@ def _source_policy_reference() -> str:
 
 对最新事实记录发布方、来源 URI、发布时间、数据基准日、获取时间、单位、
 地域、产品范围和修订版本。搜索结果摘要不能作为关键判断的充分证据。
+"""
+
+
+def _chart_rendering_reference() -> str:
+    return """# 图表渲染协议
+
+报告中的图表必须由语义能力 `report_chart.compose` 构建。每张图调用一次，并把宿主
+绑定工具成功响应中的 `data.markdown_block` 原样放在相关分析段落之后。
+
+## 标准协议
+
+- 协议版本：`industry-report-chart/v1`
+- 前端渲染器：Apache ECharts 安全适配层
+- 支持类型：`line`、`bar`、`stacked_bar`、`area`、`pie`、`scatter`、`waterfall`
+- 必需内容：图表 ID、标题、分类轴、数值序列、来源、数据截止日、统计口径和图后洞察
+- 同一张图的 `series.data` 长度必须与 `categories` 一致。
+- 每个来源填写 `label`、`as_of_date` 和 `scope`；可公开链接才填写 `uri`。
+- 瀑布图额外填写与分类等长的 `waterfall_roles`，值只能为 `start`、`increase`、`decrease` 或 `total`。
+
+## 安全边界
+
+协议是 ECharts 的受限数据子集，不接受任意 ECharts option、formatter、HTML、
+JavaScript 函数或事件处理器。前端只把白名单字段转换为 ECharts option，不执行
+模型提供的代码。工具校验失败时修正数据，不能把非法 JSON 或代码块直接交付。
+
+## 写作位置
+
+图表必须紧邻它所支撑的结论：先用一段话说明观察问题，再放标准图表块，随后写
+“图表说明”，解释趋势、比较、机制和限定条件。图表不是装饰，正文必须引用其标题
+或图表 ID。目录之后必须增加“图表目录”，列出最终交付图表的标题及所属章节。
+
+`portable-package` 产物的完整 JSON Schema 位于
+`references/report-chart.schema.json`；单文件产物遵循上述字段约束。
 """
 
 

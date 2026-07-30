@@ -1,19 +1,30 @@
 import json
 import traceback
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .compile import SkillCompiler
+from .compile import SkillCompiler, SkillDeployer
 from .config import AppConfig, load_config
 from .distill import DistillationService
 from .distill import prompts as distillation_prompts
-from .evaluation import evaluate_mock_mcp_files
+from .evaluation import (
+    evaluate_distillation_maturity,
+    evaluate_mock_mcp_files,
+)
 from .errors import DistillerError, ParseError
 from .ingest import discover_reports, parse_document
 from .llm import MockLLMClient, OpenAICompatibleChatClient
 from .llm.base import LLMClient
-from .models import NormalizedDocument, Span
+from .models import (
+    NORMALIZED_DOCUMENT_SCHEMA_VERSION,
+    NORMALIZED_PARSER_CONTRACT,
+    NormalizedDocument,
+    Span,
+    TocEntry,
+    VisualExhibit,
+)
 from .mcp import MCPContractRegistry
 from .preflight import run_preflight
 from .schema import validate_file
@@ -96,8 +107,8 @@ class DistillationPipeline:
             profiles: List[Dict[str, Any]] = []
             report_statistics: List[Dict[str, Any]] = []
             call_records: List[Dict[str, Any]] = []
-            for document in normalized:
-                bundle = self._distill_report(service, document)
+            bundles, workers = self._distill_reports(service, normalized)
+            for document, bundle in zip(normalized, bundles):
                 cards.append(bundle["methods"])
                 profiles.append(bundle["profile"])
                 report_statistics.append(
@@ -112,6 +123,43 @@ class DistillationPipeline:
                                 if span.page is not None
                             ),
                             default=1,
+                        ),
+                        "toc_entry_count": len(document.toc_entries),
+                        "toc_depth": max(
+                            (
+                                int(item.level)
+                                for item in document.toc_entries
+                            ),
+                            default=0,
+                        ),
+                        "toc_level_1_count": sum(
+                            int(item.level) == 1
+                            for item in document.toc_entries
+                        ),
+                        "toc_level_2_count": sum(
+                            int(item.level) == 2
+                            for item in document.toc_entries
+                        ),
+                        "toc_level_3_count": sum(
+                            int(item.level) == 3
+                            for item in document.toc_entries
+                        ),
+                        "body_visual_exhibit_count": sum(
+                            1
+                            for item in document.visual_exhibits
+                            if not item.catalog_only
+                        ),
+                        "table_exhibit_count": sum(
+                            1
+                            for item in document.visual_exhibits
+                            if not item.catalog_only
+                            and item.exhibit_type == "table"
+                        ),
+                        "chart_exhibit_count": sum(
+                            1
+                            for item in document.visual_exhibits
+                            if not item.catalog_only
+                            and item.exhibit_type != "table"
                         ),
                     }
                 )
@@ -130,6 +178,7 @@ class DistillationPipeline:
                     profiles,
                     library,
                     report_statistics,
+                    cards,
                 )
             )
             call_records.append(blueprint_call)
@@ -138,6 +187,26 @@ class DistillationPipeline:
                 / "cross-report"
                 / "report-blueprints.json",
                 report_blueprints,
+            )
+            maturity_evaluation = evaluate_distillation_maturity(
+                normalized,
+                profiles,
+                cards,
+                report_blueprints,
+            )
+            atomic_write_json(
+                self.config.paths.work_dir
+                / "cross-report"
+                / "distillation-maturity.json",
+                maturity_evaluation,
+            )
+            if maturity_evaluation["status"] != "passed":
+                raise DistillerError(
+                    "Distillation maturity gate failed: "
+                    + "; ".join(maturity_evaluation["errors"][:8])
+                )
+            run_manifest["stages"]["distillation_maturity"] = (
+                maturity_evaluation
             )
             run_manifest["stages"]["distill"] = {
                 "status": "passed",
@@ -152,6 +221,7 @@ class DistillationPipeline:
                     bool(record.get("cache_hit"))
                     for record in call_records
                 ),
+                "max_concurrent_reports": workers,
             }
             atomic_write_json(
                 self.config.paths.work_dir / "llm-calls" / f"{run_id}.json",
@@ -190,6 +260,14 @@ class DistillationPipeline:
                 "status": "passed",
                 "skill_manifest": skill_manifest,
             }
+            if self.config.deployment is not None:
+                deployment = self.config.deployment
+                run_manifest["stages"]["deployment"] = SkillDeployer().deploy(
+                    source=self.config.paths.dist_dir,
+                    target=deployment.target_dir,
+                    host=deployment.host,
+                    adapter_file=deployment.adapter_file,
+                )
             run_manifest["status"] = "passed"
             run_manifest["completed_at"] = utc_now()
             atomic_write_json(run_path, run_manifest)
@@ -205,6 +283,41 @@ class DistillationPipeline:
             atomic_write_json(run_path, run_manifest)
             raise
 
+    def _distill_reports(
+        self,
+        service: DistillationService,
+        normalized: List[NormalizedDocument],
+    ) -> tuple[List[Dict[str, Any]], int]:
+        workers = min(
+            self.config.pipeline.max_concurrent_reports,
+            len(normalized),
+        )
+        if workers <= 1:
+            return (
+                [
+                    self._distill_report(service, document)
+                    for document in normalized
+                ],
+                max(workers, 1),
+            )
+        # Reports are independent until cross-report synthesis. Keep each
+        # report's profile/card calls sequential, while allowing a bounded
+        # number of reports to progress concurrently. map() preserves source
+        # order so the downstream assets remain deterministic.
+        with ThreadPoolExecutor(
+            max_workers=workers,
+            thread_name_prefix="report-distill",
+        ) as executor:
+            bundles = list(
+                executor.map(
+                    lambda document: self._distill_report(
+                        service, document
+                    ),
+                    normalized,
+                )
+            )
+        return bundles, workers
+
     def _parse_reports(self, manifests) -> List[NormalizedDocument]:
         results: List[NormalizedDocument] = []
         normalized_dir = self.config.paths.work_dir / "normalized"
@@ -216,7 +329,13 @@ class DistillationPipeline:
                 and cached_path.is_file()
             ):
                 cached = load_json(cached_path)
-                if cached.get("content_hash") == manifest.content_hash:
+                if (
+                    cached.get("content_hash") == manifest.content_hash
+                    and cached.get("schema_version")
+                    == NORMALIZED_DOCUMENT_SCHEMA_VERSION
+                    and cached.get("parser_contract")
+                    == NORMALIZED_PARSER_CONTRACT
+                ):
                     validate_file(
                         cached,
                         self.config.paths.schemas_dir
@@ -278,7 +397,7 @@ class DistillationPipeline:
                 if cached.get("distillation_cache_key") != cache_key:
                     cached["distillation_cache_key"] = cache_key
                     cached["report_cache_contract"] = (
-                        "report-distillation/v3"
+                        "report-distillation/v4"
                     )
                     atomic_write_json(path, cached)
                 result = dict(cached)
@@ -295,7 +414,7 @@ class DistillationPipeline:
             "document_id": document.document_id,
             "content_hash": document.content_hash,
             "distillation_cache_key": cache_key,
-            "report_cache_contract": "report-distillation/v3",
+            "report_cache_contract": "report-distillation/v4",
             "profile": profile,
             "methods": methods,
             "llm_calls": calls,
@@ -319,8 +438,13 @@ class DistillationPipeline:
             for name in report_schema_names
         }
         identity = {
-            "cache_contract": "report-distillation/v3",
+            "cache_contract": "report-distillation/v4",
             "document_content_hash": document.content_hash,
+            "normalized_schema_version": document.schema_version,
+            "normalized_parser_contract": document.parser_contract,
+            "normalized_document_hash": sha256_bytes(
+                canonical_json_bytes(document.to_dict())
+            ),
             "llm_provider": self.config.llm.provider,
             "llm_model": str(
                 getattr(self.llm, "model", type(self.llm).__name__)
@@ -384,5 +508,40 @@ def _normalized_from_dict(value: Dict[str, Any]) -> NormalizedDocument:
             for item in value["spans"]
         ],
         parser=value["parser"],
+        parser_contract=value["parser_contract"],
+        toc_entries=[
+            TocEntry(
+                entry_id=item["entry_id"],
+                level=int(item["level"]),
+                title=item["title"],
+                number=item.get("number"),
+                page=item.get("page"),
+                source_page=item.get("source_page"),
+                extraction_method=item.get("extraction_method", "toc-text"),
+                evidence_span_id=item.get("evidence_span_id"),
+            )
+            for item in value.get("toc_entries", [])
+        ],
+        visual_exhibits=[
+            VisualExhibit(
+                exhibit_id=item["exhibit_id"],
+                page=item.get("page"),
+                exhibit_type=item["exhibit_type"],
+                title=item["title"],
+                caption=item["caption"],
+                source=item.get("source"),
+                data_text=list(item.get("data_text", [])),
+                numeric_tokens=list(item.get("numeric_tokens", [])),
+                image_count=int(item.get("image_count", 0)),
+                drawing_count=int(item.get("drawing_count", 0)),
+                catalog_only=bool(item.get("catalog_only", False)),
+                extraction_method=item.get(
+                    "extraction_method", "caption-heuristic"
+                ),
+                confidence=float(item.get("confidence", 0.0)),
+                evidence_span_ids=list(item.get("evidence_span_ids", [])),
+            )
+            for item in value.get("visual_exhibits", [])
+        ],
         warnings=list(value.get("warnings", [])),
     )
