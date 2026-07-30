@@ -22,6 +22,39 @@ class ConfigAndSchemaTests(unittest.TestCase):
             config.paths.mcp_bindings_file,
             PROJECT_ROOT / "config/mcp-bindings.mock.json",
         )
+        self.assertIsNone(config.deployment)
+
+    def test_real_config_resolves_intelligentoffice_deployment(self):
+        config = load_config(PROJECT_ROOT / "config/pipeline.example.json")
+        self.assertIsNotNone(config.deployment)
+        assert config.deployment is not None
+        self.assertEqual(config.deployment.host, "intelligentoffice")
+        self.assertEqual(config.pipeline.max_concurrent_reports, 3)
+        self.assertEqual(
+            config.deployment.target_dir,
+            PROJECT_ROOT
+            / "intelligentoffice/src/tools/skills/"
+            "generate-storage-industry-report",
+        )
+        self.assertEqual(
+            config.deployment.adapter_file,
+            PROJECT_ROOT
+            / "intelligentoffice/src/tools/runtime-adapters/"
+            "generate-storage-industry-report.md",
+        )
+
+    def test_report_concurrency_is_bounded(self):
+        source = PROJECT_ROOT / "config/pipeline.example.json"
+        data = json.loads(source.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp) / "pipeline.json"
+            data["project_root"] = str(PROJECT_ROOT)
+            data["pipeline"]["max_concurrent_reports"] = 9
+            temp_path.write_text(
+                json.dumps(data, ensure_ascii=False), encoding="utf-8"
+            )
+            with self.assertRaises(ConfigurationError):
+                load_config(temp_path)
 
     def test_real_llm_requires_environment_variables(self):
         config = load_config(PROJECT_ROOT / "config/pipeline.example.json")

@@ -51,6 +51,12 @@
       "load_when": "交付前执行完整性、一致性和证据审计时"
     },
     {
+      "reference_id": "chart-rendering-contract",
+      "filename": "chart-rendering-contract.md",
+      "title": "图表渲染协议",
+      "load_when": "规划图表、构造可视化数据并向前端交付图表时"
+    },
+    {
       "reference_id": "distillation-provenance",
       "filename": "distillation-provenance.md",
       "title": "蒸馏溯源",

@@ -10,6 +10,13 @@ def method_library() -> Dict[str, Any]:
                 "name": "cycle-analysis",
                 "purpose": "Identify cycle position.",
                 "sections": ["Scope", "Demand", "Supply", "Inventory", "Price", "Risk"],
+                "toc_template": [
+                    {"level": 1, "title": "Scope", "role": "Define scope"},
+                    {"level": 2, "title": "Products", "role": "Define products"},
+                    {"level": 1, "title": "Supply and demand", "role": "Analyze balance"},
+                    {"level": 2, "title": "Inventory", "role": "Track inventory"},
+                    {"level": 1, "title": "Outlook and risk", "role": "State scenarios"},
+                ],
                 "required_dimensions": ["cycle"],
             }
         ],
@@ -23,6 +30,15 @@ def method_library() -> Dict[str, Any]:
                 "steps": ["Normalize scope", "Cross-check indicators"],
                 "reasoning": ["Concordant signals increase confidence."],
                 "outputs": ["Cycle stage"],
+                "visual_outputs": [
+                    {
+                        "chart_type": "line",
+                        "analytical_purpose": "Show price and inventory trends",
+                        "title_template": "Price and inventory trend",
+                        "required_fields": ["Period", "Price", "Inventory"],
+                        "source_requirements": ["Source", "As-of date"],
+                    }
+                ],
                 "applicability": ["Cycle tracking"],
                 "risks": ["Single-indicator inference"],
                 "writing_guidance": ["State evidence before judgment."],
@@ -45,6 +61,11 @@ def method_library() -> Dict[str, Any]:
                 "capability_id": "market_data.snapshot",
                 "required": True,
                 "purpose": "Current market metric",
+            },
+            {
+                "capability_id": "report_chart.compose",
+                "required": True,
+                "purpose": "Compile a safe report chart",
             },
         ],
         "source_document_ids": ["doc-a"],

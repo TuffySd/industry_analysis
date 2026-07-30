@@ -137,6 +137,7 @@ async def create_message(
         - TOOL_CALL_END: Tool call arguments complete
         - TOOL_CALL_RESULT: Tool execution result
         - CUSTOM_GRAPH: Graph data event
+        - CUSTOM/industry_report_chart: Structured industry report chart
         - RUN_FINISHED: Successful completion
         - RUN_ERROR: Error occurred
         """
@@ -202,6 +203,32 @@ async def create_message(
                             # Send TOOL_CALL_END
                             yield f"data: {json.dumps({'type': 'TOOL_CALL_END', 'toolCallId': tool_call_id}, ensure_ascii=False)}\n\n"
                         except json.JSONDecodeError:
+                            pass
+                    continue
+                elif '__REPORT_CHART__' in chunk:
+                    match = re.search(r'__REPORT_CHART__(.+?)__', chunk, re.DOTALL)
+                    if match:
+                        try:
+                            chart_event = json.loads(match.group(1))
+                            chart = chart_event.get('chart') or {}
+                            contract = chart_event.get(
+                                'contract', 'industry-report-chart/v1'
+                            )
+                            yield CustomEvent.industry_report_chart(
+                                message_id=message_id,
+                                contract=contract,
+                                chart=chart,
+                            ).to_sse()
+                            full_content += (
+                                "\n\n```industry-chart\n"
+                                + json.dumps(
+                                    chart,
+                                    ensure_ascii=False,
+                                    separators=(',', ':'),
+                                )
+                                + "\n```\n\n"
+                            )
+                        except (json.JSONDecodeError, TypeError):
                             pass
                     continue
                 elif '__REASONING_CONTENT__' in chunk:

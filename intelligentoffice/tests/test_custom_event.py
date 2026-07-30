@@ -74,6 +74,24 @@ def test_graph_buffer_with_custom_event():
     print("\n✅ 测试通过!")
 
 
+def test_industry_report_chart_event():
+    chart = {
+        "schema_version": "industry-report-chart/v1",
+        "renderer": "echarts",
+        "chart_id": "dram-trend",
+    }
+    event = CustomEvent.industry_report_chart(
+        message_id="msg-report",
+        contract="industry-report-chart/v1",
+        chart=chart,
+    ).to_dict()
+
+    assert event["type"] == "CUSTOM"
+    assert event["name"] == "industry_report_chart"
+    assert event["value"]["messageId"] == "msg-report"
+    assert event["value"]["chart"]["chart_id"] == "dram-trend"
+
+
 def test_cross_chunk_parsing():
     """测试跨 chunk 解析"""
     print("\n" + "=" * 60)
@@ -115,3 +133,4 @@ if __name__ == "__main__":
     test_custom_event_format()
     test_graph_buffer_with_custom_event()
     test_cross_chunk_parsing()
+    test_industry_report_chart_event()

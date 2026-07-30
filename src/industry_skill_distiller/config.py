@@ -1,7 +1,7 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from urllib.parse import urlparse
 
 from .errors import ConfigurationError
@@ -70,6 +70,7 @@ class LLMConfig:
 class PipelineOptions:
     minimum_report_count: int
     max_document_chars_per_call: int
+    max_concurrent_reports: int
     reuse_cached_results: bool
     require_human_review: bool
     profile: str
@@ -82,6 +83,13 @@ class SkillConfig:
 
 
 @dataclass(frozen=True)
+class RuntimeDeploymentConfig:
+    host: str
+    target_dir: Path
+    adapter_file: Path
+
+
+@dataclass(frozen=True)
 class AppConfig:
     contract_version: str
     source_path: Path
@@ -89,6 +97,7 @@ class AppConfig:
     llm: LLMConfig
     pipeline: PipelineOptions
     skill: SkillConfig
+    deployment: Optional[RuntimeDeploymentConfig]
 
 
 def _required(mapping: Dict[str, Any], key: str, context: str) -> Any:
@@ -152,10 +161,17 @@ def load_config(path: Path) -> AppConfig:
         max_document_chars_per_call=int(
             raw_pipeline.get("max_document_chars_per_call", 60000)
         ),
+        max_concurrent_reports=int(
+            raw_pipeline.get("max_concurrent_reports", 1)
+        ),
         reuse_cached_results=bool(raw_pipeline.get("reuse_cached_results", True)),
         require_human_review=bool(raw_pipeline.get("require_human_review", False)),
         profile=profile,
     )
+    if not 1 <= pipeline.max_concurrent_reports <= 8:
+        raise ConfigurationError(
+            "pipeline.max_concurrent_reports must be between 1 and 8"
+        )
 
     raw_skill = _required(data, "skill", "config")
     skill = SkillConfig(
@@ -170,6 +186,52 @@ def load_config(path: Path) -> AppConfig:
             "skill.name must contain lowercase letters, digits, and hyphens only"
         )
 
+    deployment = None
+    raw_deployment = data.get("deployment")
+    if raw_deployment is not None:
+        if not isinstance(raw_deployment, dict):
+            raise ConfigurationError("config.deployment must be an object")
+        host = str(_required(raw_deployment, "host", "deployment"))
+        if host != "intelligentoffice":
+            raise ConfigurationError(
+                f"Unsupported deployment host: {host}"
+            )
+
+        def resolve_deployment_path(key: str) -> Path:
+            raw = Path(str(_required(raw_deployment, key, "deployment")))
+            return (
+                raw.resolve()
+                if raw.is_absolute()
+                else (project_root / raw).resolve()
+            )
+
+        deployment = RuntimeDeploymentConfig(
+            host=host,
+            target_dir=resolve_deployment_path("target_dir"),
+            adapter_file=resolve_deployment_path("adapter_file"),
+        )
+        for label, deployment_path in (
+            ("target_dir", deployment.target_dir),
+            ("adapter_file", deployment.adapter_file),
+        ):
+            try:
+                deployment_path.relative_to(project_root)
+            except ValueError as exc:
+                raise ConfigurationError(
+                    f"deployment.{label} must stay inside project_root"
+                ) from exc
+        if deployment.target_dir.name != skill.name:
+            raise ConfigurationError(
+                "deployment.target_dir basename must match skill.name"
+            )
+        if (
+            deployment.adapter_file == deployment.target_dir
+            or deployment.target_dir in deployment.adapter_file.parents
+        ):
+            raise ConfigurationError(
+                "deployment.adapter_file must live outside target_dir"
+            )
+
     return AppConfig(
         contract_version=str(data.get("contract_version", "1.0")),
         source_path=source_path,
@@ -177,6 +239,7 @@ def load_config(path: Path) -> AppConfig:
         llm=llm,
         pipeline=pipeline,
         skill=skill,
+        deployment=deployment,
     )
 
 
@@ -203,3 +266,17 @@ def ensure_runtime_directories(config: AppConfig) -> None:
                 raise ConfigurationError(
                     f"Runtime paths must not contain each other: {left}, {right}"
                 )
+
+    if config.deployment is not None:
+        target = config.deployment.target_dir.resolve()
+        for path in resolved:
+            if target == path or target in path.parents or path in target.parents:
+                raise ConfigurationError(
+                    "deployment.target_dir must not overlap reports, work, runs, "
+                    f"or dist paths: {target}, {path}"
+                )
+        if not config.deployment.adapter_file.is_file():
+            raise ConfigurationError(
+                "IntelligentOffice runtime adapter is missing: "
+                f"{config.deployment.adapter_file}"
+            )

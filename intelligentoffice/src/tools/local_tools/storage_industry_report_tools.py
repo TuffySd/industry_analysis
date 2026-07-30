@@ -27,6 +27,7 @@ REQUIRED_REPORT_REFERENCE_IDS = (
     "reasoning-patterns",
     "writing-guide",
     "quality-rubric",
+    "chart-rendering-contract",
 )
 
 STORAGE_CAPABILITY_TOOLS = {
@@ -35,7 +36,23 @@ STORAGE_CAPABILITY_TOOLS = {
     "market_data.series": "market_data_series",
     "company_filings.search": "company_filings_search",
     "calculation.evaluate": "calculation_evaluate",
+    "report_chart.compose": "report_chart_build",
 }
+
+REPORT_CHART_SCHEMA_VERSION = "industry-report-chart/v1"
+REPORT_CHART_TYPES = {
+    "line",
+    "bar",
+    "stacked_bar",
+    "area",
+    "pie",
+    "scatter",
+    "waterfall",
+}
+_REPORT_CHART_BLOCK = re.compile(
+    r"```industry-chart\s*\n(?P<payload>\{.*?\})\s*\n```",
+    re.DOTALL,
+)
 
 
 def load_storage_report_blueprints() -> dict[str, Any]:
@@ -52,14 +69,19 @@ def list_storage_report_themes() -> list[dict[str, Any]]:
 
 
 def render_storage_report_theme_prompt() -> str:
+    payload = load_storage_report_blueprints()
+    taxonomy = payload.get("theme_taxonomy") or {}
     lines = [
-        "为了按对应研究框架生成一份完整报告，请先选择存储行业报告方向：",
+        "为了按对应研究框架生成一份完整报告，请先选择一个同粒度的研究视角：",
+        taxonomy.get("granularity_rule", ""),
+        "AI、HBM、2030等具体议题可作为所选视角下的重点小节补充。",
         "",
     ]
     for index, theme in enumerate(list_storage_report_themes(), 1):
-        lines.append(
-            f"{index}. **{theme['name']}**：{theme['description']}"
+        primary_task = (theme.get("scope_boundary") or {}).get(
+            "primary_decision_task", theme["description"]
         )
+        lines.append(f"{index}. **{theme['name']}**：{primary_task}")
     lines.extend(
         [
             "",
@@ -85,12 +107,19 @@ def resolve_storage_report_theme(
         "三": 3,
         "四": 4,
         "五": 5,
+        "六": 6,
+        "七": 7,
+        "八": 8,
+        "九": 9,
     }
     selection_match = re.fullmatch(
-        r"(?:第)?([1-9一二三四五])(?:个|项|种|主题|方向)?",
+        r"(?:第)?([1-9]\d*|[一二三四五六七八九])(?:个|项|种|主题|方向)?",
         clean,
     )
-    if selection_match and "选择存储行业报告方向" in history_text:
+    if selection_match and (
+        "选择存储行业报告方向" in history_text
+        or "选择一个同粒度的研究视角" in history_text
+    ):
         token = selection_match.group(1)
         index = int(token) if token.isdigit() else selection_map[token]
         if 1 <= index <= len(themes):
@@ -107,6 +136,22 @@ def resolve_storage_report_theme(
     ]
     if len(exact_matches) == 1:
         return exact_matches[0]
+
+    # 用户在较长请求中写出完整主题名时，视为显式选择。主题正文中仍可能
+    # 同时出现 HBM、产业链等其他主题的别名，它们只表示本报告的重点小节，
+    # 不应覆盖完整主题名。
+    named_matches = [
+        theme
+        for theme in themes
+        if re.sub(
+            r"[\s，,。；;：:、\-_/]",
+            "",
+            str(theme.get("name") or ""),
+        ).lower()
+        in clean
+    ]
+    if len(named_matches) == 1:
+        return named_matches[0]
 
     matched: list[dict[str, Any]] = []
     for theme in themes:
@@ -140,6 +185,15 @@ def render_storage_report_blueprint(theme_id: str) -> str:
         f"默认标题：{theme['default_title']}",
         f"目标读者：{'、'.join(theme['target_readers'])}",
         "",
+        "## 研究视角边界",
+        "",
+        f"- 核心决策任务：{theme['scope_boundary']['primary_decision_task']}",
+        "- 纳入范围：" + "、".join(theme["scope_boundary"]["included_topics"]),
+        "- 排除范围：" + "、".join(theme["scope_boundary"]["excluded_topics"]),
+        "- 具体议题作为小节："
+        + "、".join(theme["scope_boundary"]["specific_topics_as_subsections"]),
+        f"- 与相邻主题的区别：{theme['differentiation']}",
+        "",
         "## 必答决策问题",
         "",
         *[f"- {item}" for item in theme["decision_questions"]],
@@ -160,6 +214,33 @@ def render_storage_report_blueprint(theme_id: str) -> str:
                 "",
             ]
         )
+        for section_index, section in enumerate(chapter.get("sections", []), 1):
+            lines.extend(
+                [
+                    f"#### {index}.{section_index} {section['title']}",
+                    f"- 小节目标：{section['objective']}",
+                    f"- 小节问题：{'；'.join(section['questions'])}",
+                    f"- 小节证据：{'；'.join(section['evidence_requirements'])}",
+                    f"- 小节方法：{'；'.join(section['analysis_methods'])}",
+                    f"- 小节交付：{'；'.join(section['required_outputs'])}",
+                ]
+            )
+            for visual in section.get("visual_requirements", []):
+                lines.append(
+                    "- 候选图表："
+                    f"{visual['chart_type']}；目的={visual['analytical_purpose']}；"
+                    f"数据={'、'.join(visual['data_requirements'])}；"
+                    f"来源={'、'.join(visual['source_requirements'])}"
+                )
+            for subsection_index, subsection in enumerate(
+                section.get("subsections", []), 1
+            ):
+                lines.append(
+                    f"  - {index}.{section_index}.{subsection_index} "
+                    f"{subsection['title']}：{subsection['purpose']}；"
+                    f"交付={'、'.join(subsection['required_outputs'])}"
+                )
+            lines.append("")
     gates = theme["quality_gates"]
     length_stats = gates["reference_length_stats"]
     lines.extend(
@@ -174,6 +255,13 @@ def render_storage_report_blueprint(theme_id: str) -> str:
             f"- 目标篇幅：{gates['target_length_chars']}",
             f"- 篇幅依据：{gates['target_length_basis']}",
             f"- 一级章节不少于 {gates['minimum_chapters']} 个",
+            f"- 必须输出目录：{'是' if gates['toc_required'] else '否'}",
+            f"- 二级节不少于 {gates['minimum_second_level_sections']} 个",
+            f"- 三级小节不少于 {gates['minimum_third_level_sections']} 个",
+            f"- 可渲染图表不少于 {gates['minimum_charts']} 个",
+            "- 候选图表不要求逐节全部生成；优先覆盖核心结论，禁止为凑数量编造数据",
+            f"- 图表协议：{gates['chart_contract']}",
+            "- 允许图表类型：" + "、".join(gates["allowed_chart_types"]),
             f"- 定量展示不少于 {gates['minimum_quantitative_exhibits']} 项",
             f"- Markdown 表格不少于 {gates['minimum_tables']} 个",
             f"- 来源条目不少于 {gates['minimum_source_items']} 条",
@@ -201,6 +289,627 @@ def required_storage_report_tools(theme_id: str) -> set[str]:
         STORAGE_CAPABILITY_TOOLS[capability]
         for capability in theme.get("required_capabilities", [])
         if capability in STORAGE_CAPABILITY_TOOLS
+    }
+
+
+def get_storage_report_quality_gates(theme_id: str) -> dict[str, Any]:
+    theme = next(
+        (
+            item
+            for item in list_storage_report_themes()
+            if item.get("theme_id") == theme_id
+        ),
+        None,
+    )
+    return dict(theme.get("quality_gates") or {}) if theme else {}
+
+
+def _response_payload(response: Any) -> Optional[dict[str, Any]]:
+    """Parse AgentScope/local-tool response shapes into one JSON envelope."""
+    try:
+        if isinstance(response, dict) and "status" in response:
+            return response
+        content = getattr(response, "content", response)
+        if isinstance(content, list) and content:
+            block = content[0]
+            text = block.get("text", "") if isinstance(block, dict) else block.text
+        elif isinstance(content, str):
+            text = content
+        else:
+            return None
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else None
+    except (AttributeError, json.JSONDecodeError, TypeError):
+        return None
+
+
+def is_successful_storage_tool_response(response: Any) -> bool:
+    payload = _response_payload(response)
+    return bool(payload and payload.get("status") == "ok")
+
+
+def storage_tool_response_payload(response: Any) -> dict[str, Any]:
+    """Return a JSON-serializable local-tool envelope for host orchestration."""
+    payload = _response_payload(response)
+    if payload is not None:
+        return payload
+    return {
+        "status": "error",
+        "data": None,
+        "warnings": ["工具返回无法解析"],
+    }
+
+
+def create_storage_evidence_ledger() -> dict[str, Any]:
+    """Create a request-local ledger used to ground charts and final prose."""
+    return {"records": [], "request_ids": [], "source_items": []}
+
+
+def _collect_numeric_records(
+    value: Any,
+    path: str,
+    records: list[dict[str, Any]],
+    *,
+    tool_name: str,
+    request_id: str,
+) -> None:
+    if isinstance(value, bool):
+        return
+    if isinstance(value, (int, float)) and math.isfinite(float(value)):
+        records.append(
+            {
+                "value": float(value),
+                "path": path,
+                "tool_name": tool_name,
+                "request_id": request_id,
+            }
+        )
+        return
+    if isinstance(value, dict):
+        for key, child in value.items():
+            _collect_numeric_records(
+                child,
+                f"{path}.{key}" if path else str(key),
+                records,
+                tool_name=tool_name,
+                request_id=request_id,
+            )
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            _collect_numeric_records(
+                child,
+                f"{path}[{index}]",
+                records,
+                tool_name=tool_name,
+                request_id=request_id,
+            )
+
+
+def record_storage_tool_evidence(
+    ledger: dict[str, Any],
+    tool_name: str,
+    response: Any,
+) -> bool:
+    """Record only successful non-rendering tool results as factual evidence."""
+    payload = _response_payload(response)
+    if (
+        not payload
+        or payload.get("status") != "ok"
+        or tool_name == "report_chart_build"
+    ):
+        return False
+    request_id = str(payload.get("request_id") or "")
+    if request_id and request_id in ledger["request_ids"]:
+        return True
+    _collect_numeric_records(
+        payload.get("data"),
+        "data",
+        ledger["records"],
+        tool_name=tool_name,
+        request_id=request_id,
+    )
+    source = payload.get("source") or {}
+    source_item = {
+        "label": str(source.get("publisher") or tool_name),
+        "as_of_date": str(
+            payload.get("as_of_date")
+            or payload.get("published_at")
+            or ""
+        ),
+        "request_id": request_id,
+        "tool_name": tool_name,
+    }
+    if source_item not in ledger["source_items"]:
+        ledger["source_items"].append(source_item)
+    if request_id:
+        ledger["request_ids"].append(request_id)
+    return True
+
+
+def _ledger_numeric_values(ledger: dict[str, Any]) -> list[float]:
+    values = [
+        float(item["value"])
+        for item in ledger.get("records", [])
+        if isinstance(item, dict)
+        and isinstance(item.get("value"), (int, float))
+    ]
+    # “十亿美元”转写为“亿美元”时存在确定性的十倍单位换算；把该变体加入
+    # 白名单，但百分比、贡献拆分等推导仍必须显式调用 calculation_evaluate。
+    converted = [value * 10 for value in values]
+    return values + converted
+
+
+def _numeric_is_grounded(value: float, allowed: list[float]) -> bool:
+    """Accept exact evidence values and ordinary rounded/absolute renderings."""
+    numeric = float(value)
+    for known in allowed:
+        for candidate in (float(known), abs(float(known))):
+            if math.isclose(
+                numeric, candidate, rel_tol=1e-9, abs_tol=1e-6
+            ):
+                return True
+            for precision in range(5):
+                if math.isclose(
+                    numeric,
+                    round(candidate, precision),
+                    rel_tol=1e-9,
+                    abs_tol=10 ** (-precision) / 2,
+                ):
+                    return True
+    return False
+
+
+def render_storage_evidence_contract(ledger: dict[str, Any]) -> str:
+    records = list(ledger.get("records") or [])
+    lines = [
+        "## 本轮证据账本（宿主硬约束）",
+        "最终报告及图表中的定量事实只能使用下列工具返回值，或"
+        "calculation_evaluate 已返回的计算结果。不得自行增加市场份额、"
+        "出货量、容量、价格、增速、利润率、贡献拆分、预测值或正常区间。",
+        "历史年份、季度编号、产品代际名称不受此限制。",
+        "",
+    ]
+    for item in records[:180]:
+        lines.append(
+            f"- `{item.get('request_id')}` / {item.get('tool_name')} / "
+            f"{item.get('path')} = {item.get('value'):g}"
+        )
+    return "\n".join(lines)
+
+
+def validate_report_chart_evidence(
+    spec: dict[str, Any],
+    ledger: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Return chart values that cannot be traced to data/calculation tools."""
+    allowed = _ledger_numeric_values(ledger)
+    unsupported: list[dict[str, Any]] = []
+    for series in spec.get("series") or []:
+        for index, value in enumerate(series.get("data") or []):
+            if value is None:
+                continue
+            numeric = float(value)
+            if not _numeric_is_grounded(numeric, allowed):
+                unsupported.append(
+                    {
+                        "series": str(series.get("name") or ""),
+                        "index": index,
+                        "value": numeric,
+                    }
+                )
+    for match in _QUANTITATIVE_CLAIM.finditer(str(spec.get("insight") or "")):
+        numeric = float(match.group("value"))
+        if not _numeric_is_grounded(numeric, allowed):
+            unsupported.append(
+                {
+                    "field": "insight",
+                    "value": numeric,
+                    "unit": match.group("unit"),
+                }
+            )
+    return unsupported
+
+
+def report_chart_evidence_error(
+    spec: dict[str, Any],
+    unsupported: list[dict[str, Any]],
+) -> ToolResponse:
+    return _json_response(
+        {
+            "status": "error",
+            "data": None,
+            "warnings": [
+                "图表包含未在市场数据或计算工具结果中出现的数值；"
+                "请先取得证据或调用 calculation_evaluate，再重新构建图表。"
+            ],
+            "chart_id": spec.get("chart_id"),
+            "unsupported_values": unsupported[:20],
+        }
+    )
+
+
+_QUANTITATIVE_CLAIM = re.compile(
+    r"(?<![A-Za-z0-9])(?P<value>-?\d+(?:\.\d+)?)\s*"
+    r"(?P<unit>%|个百分点|pct|周|亿美元|亿元|十亿美元|美元/GB|"
+    r"万台|亿台|GB|TB|ZB|倍|指数点|点)",
+    re.IGNORECASE,
+)
+
+
+def _unsupported_numeric_claims(
+    report_text: str,
+    ledger: Optional[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if not ledger:
+        return []
+    allowed = _ledger_numeric_values(ledger)
+    # Chart series are checked structurally and should not be counted twice.
+    prose = _REPORT_CHART_BLOCK.sub(
+        lambda match: "\n" * match.group(0).count("\n"), report_text
+    )
+    # 目录中的“5.3 周期位置”等编号不是定量事实，不能被误判为“5.3周”。
+    prose = re.sub(
+        r"^##\s+目录\s*$.*?(?=^##\s+(?!目录).+?$)",
+        lambda match: "\n" * match.group(0).count("\n"),
+        prose,
+        flags=re.M | re.S,
+    )
+    unsupported: list[dict[str, Any]] = []
+    for line_number, line in enumerate(prose.splitlines(), 1):
+        if line.lstrip().startswith("#"):
+            continue
+        for match in _QUANTITATIVE_CLAIM.finditer(line):
+            value = float(match.group("value"))
+            if _numeric_is_grounded(value, allowed):
+                continue
+            unsupported.append(
+                {
+                    "line": line_number,
+                    "value": value,
+                    "unit": match.group("unit"),
+                    "context": line[max(0, match.start() - 45) : match.end() + 45],
+                }
+            )
+    return unsupported
+
+
+def remove_unsupported_numeric_sentences(
+    report_text: str,
+    ledger: Optional[dict[str, Any]],
+) -> str:
+    """Remove sentences containing quantitative claims outside the ledger.
+
+    This is a last-mile safety repair, not a way to manufacture replacement
+    facts.  The cleaned report is always audited again before delivery.
+    """
+    unsupported = _unsupported_numeric_claims(report_text, ledger)
+    if not unsupported:
+        return report_text
+    bad_lines = {int(item["line"]) for item in unsupported}
+    lines = report_text.splitlines()
+    for line_number in sorted(bad_lines):
+        index = line_number - 1
+        if not (0 <= index < len(lines)):
+            continue
+        line = lines[index]
+        if line.lstrip().startswith("|") or '"insight"' in line:
+            lines[index] = ""
+            continue
+        segments = re.split(r"(?<=[。！？；])", line)
+        kept = []
+        for segment in segments:
+            probe = _unsupported_numeric_claims(segment, ledger)
+            if not probe:
+                kept.append(segment)
+        lines[index] = "".join(kept).strip()
+    return "\n".join(lines)
+
+
+def render_storage_evidence_tables() -> str:
+    """Render a stable, evidence-only table appendix for the final report."""
+
+    def quarter(value: str) -> str:
+        return f"{value[:4]}Q{(int(value[5:7]) - 1) // 3 + 1}"
+
+    dates = [quarter(item[0]) for item in _MOCK_SERIES["dram_contract_price_index"]]
+
+    def series_row(label: str, metric_id: str) -> str:
+        values = [f"{value:g}" for _, value in _MOCK_SERIES[metric_id]]
+        return "| " + " | ".join([label, *values]) + " |"
+
+    header = "| 指标 | " + " | ".join(dates) + " |"
+    separator = "|---|" + "---:|" * len(dates)
+    filings = _MOCK_FILINGS
+    lines = [
+        "## 附录：核心数据表",
+        "",
+        "### 表A1 合约价格指数",
+        header,
+        separator,
+        series_row("DRAM合约价指数", "dram_contract_price_index"),
+        series_row("NAND合约价指数", "nand_contract_price_index"),
+        "",
+        "### 表A2 库存与资本开支",
+        header,
+        separator,
+        series_row("供应商库存周数", "supplier_inventory_weeks"),
+        series_row("存储资本开支指数", "memory_capex_index"),
+        "",
+        "### 表A3 企业级需求指数",
+        header,
+        separator,
+        series_row("企业级SSD需求", "enterprise_ssd_demand_index"),
+        series_row("数据中心存储需求", "datacenter_storage_demand_index"),
+        "",
+        "### 表A4 市场规模",
+        header,
+        separator,
+        series_row("全球存储市场（十亿美元）", "global_memory_market_size_usd_bn"),
+        series_row("HBM市场（十亿美元）", "hbm_market_size_usd_bn"),
+        "",
+        "### 表A5 主要厂商披露索引",
+        "| 公司 | 披露日期 | 披露类型 | 核心事项 |",
+        "|---|---|---|---|",
+    ]
+    for item in filings:
+        facts = "；".join(
+            str(value) for value in (item.get("facts") or {}).values()
+        )
+        lines.append(
+            "| "
+            + " | ".join(
+                [
+                    str(item["company"]),
+                    str(item["published_at"]),
+                    str(item["filing_type"]),
+                    facts,
+                ]
+            )
+            + " |"
+        )
+    lines.extend(
+        [
+            "",
+            "注：表A1—A4的数据截止日均为2026年6月30日；表A5按披露日期列示。",
+            "",
+            "## 数据来源",
+            "",
+            "| 编号 | 来源/资料 | 日期 | 使用范围 |",
+            "|---|---|---|---|",
+        ]
+    )
+    metric_labels = {
+        "dram_contract_price_index": "DRAM合约价指数季度序列",
+        "nand_contract_price_index": "NAND Flash合约价指数季度序列",
+        "supplier_inventory_weeks": "主要存储厂商库存周数季度序列",
+        "global_memory_market_size_usd_bn": "全球存储芯片市场规模季度序列",
+        "hbm_market_size_usd_bn": "HBM市场规模季度序列",
+        "enterprise_ssd_demand_index": "企业级SSD需求指数季度序列",
+        "datacenter_storage_demand_index": "数据中心存储需求指数季度序列",
+        "china_storage_localization_pct": "中国存储产业链综合国产化率季度序列",
+        "memory_capex_index": "主要原厂存储资本开支指数季度序列",
+    }
+    source_rows: list[tuple[str, str, str]] = [
+        ("存储行业指标数据库", "2026-06-30", metric_labels[metric_id])
+        for metric_id in _MOCK_SERIES
+    ]
+    source_rows.extend(
+        (
+            str(item.get("publisher") or "存储行业资讯数据库"),
+            str(item["published_at"]),
+            str(item["title"]),
+        )
+        for item in _MOCK_NEWS
+    )
+    source_rows.extend(
+        (
+            f"{item['company']} 定期披露",
+            str(item["published_at"]),
+            str(item["filing_type"]),
+        )
+        for item in filings
+    )
+    for index, (source_name, source_date, scope) in enumerate(source_rows, 1):
+        lines.append(
+            f"| S{index:02d} | {source_name} | {source_date} | {scope} |"
+        )
+    return "\n".join(lines)
+
+
+def _normalize_heading(value: str) -> str:
+    clean = re.sub(r"[`*_#]", "", str(value or ""))
+    clean = re.sub(r"^\s*\d+(?:\.\d+)*[.、]?\s*", "", clean)
+    return re.sub(r"[\s：:，,。；;、\-—_/（）()]", "", clean).lower()
+
+
+def audit_storage_report_output(
+    report_text: str,
+    theme_id: str,
+    evidence_ledger: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Deterministically audit the actual deliverable, not tool-call intent."""
+    theme = next(
+        (
+            item
+            for item in list_storage_report_themes()
+            if item.get("theme_id") == theme_id
+        ),
+        None,
+    )
+    if theme is None:
+        return {"passed": False, "errors": [f"未知主题：{theme_id}"]}
+    text = str(report_text or "").strip()
+    gates = theme.get("quality_gates") or {}
+    headings = [
+        (len(match.group("marks")), match.group("title").strip())
+        for match in re.finditer(
+            r"^(?P<marks>#{1,4})\s+(?P<title>.+?)\s*$", text, re.M
+        )
+    ]
+    h2 = [_normalize_heading(title) for level, title in headings if level == 2]
+    h3 = [_normalize_heading(title) for level, title in headings if level == 3]
+    h4 = [_normalize_heading(title) for level, title in headings if level == 4]
+    missing_chapters: list[dict[str, Any]] = []
+    missing_sections: list[dict[str, Any]] = []
+    missing_subsections: list[dict[str, Any]] = []
+    for index, chapter in enumerate(theme.get("outline") or [], 1):
+        normalized = _normalize_heading(chapter.get("title") or "")
+        if normalized not in h2:
+            missing_chapters.append(
+                {
+                    "index": index,
+                    "chapter_id": chapter.get("chapter_id"),
+                    "title": chapter.get("title"),
+                }
+            )
+        for section_index, section in enumerate(chapter.get("sections") or [], 1):
+            section_normalized = _normalize_heading(section.get("title") or "")
+            if section_normalized not in h3:
+                missing_sections.append(
+                    {
+                        "chapter_index": index,
+                        "section_index": section_index,
+                        "section_id": section.get("section_id"),
+                        "title": section.get("title"),
+                    }
+                )
+            for subsection_index, subsection in enumerate(
+                section.get("subsections") or [], 1
+            ):
+                subsection_normalized = _normalize_heading(
+                    subsection.get("title") or ""
+                )
+                if subsection_normalized not in h4:
+                    missing_subsections.append(
+                        {
+                            "chapter_index": index,
+                            "section_index": section_index,
+                            "subsection_index": subsection_index,
+                            "subsection_id": subsection.get("subsection_id"),
+                            "title": subsection.get("title"),
+                        }
+                    )
+    chart_blocks = extract_report_chart_blocks(text)
+    chart_unsupported: list[dict[str, Any]] = []
+    if evidence_ledger:
+        for _, _, chart in chart_blocks:
+            for item in validate_report_chart_evidence(chart, evidence_ledger):
+                chart_unsupported.append(
+                    {"chart_id": chart.get("chart_id"), **item}
+                )
+    table_count = sum(
+        1
+        for line in text.splitlines()
+        if re.fullmatch(r"\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*", line)
+    )
+    chart_source_items = {
+        (
+            str(source.get("label") or "").strip(),
+            str(source.get("as_of_date") or "").strip(),
+            str(source.get("scope") or "").strip(),
+        )
+        for _, _, chart in chart_blocks
+        for source in chart.get("source_refs") or []
+        if str(source.get("label") or "").strip()
+    }
+    lines = text.splitlines()
+    source_section_items: set[str] = set()
+    in_source_section = False
+    source_heading_level = 5
+    for line in lines:
+        heading_match = re.match(r"^(#{1,4})\s+(.+?)\s*$", line)
+        if heading_match:
+            level = len(heading_match.group(1))
+            title = _normalize_heading(heading_match.group(2))
+            if in_source_section and level <= source_heading_level:
+                in_source_section = False
+            if "数据来源" in title or "资料来源" in title:
+                in_source_section = True
+                source_heading_level = level
+            continue
+        if not in_source_section:
+            continue
+        stripped = line.strip()
+        if (
+            re.match(r"^(?:[-*+]\s+|\d+[.、]\s+)", stripped)
+            or (
+                stripped.startswith("|")
+                and not re.fullmatch(r"\|(?:\s*:?-{3,}:?\s*\|)+", stripped)
+            )
+        ):
+            source_section_items.add(stripped)
+    source_item_count = len(chart_source_items) + len(source_section_items)
+    required_final = [
+        str(item) for item in gates.get("required_final_sections") or []
+    ]
+    normalized_heading_text = "|".join(
+        _normalize_heading(title) for _, title in headings
+    )
+    missing_final = [
+        item
+        for item in required_final
+        if _normalize_heading(item) not in normalized_heading_text
+    ]
+    internal_markers = [
+        marker
+        for marker in ("is_mock", "mock://", "联调", "RESEARCH_PACKAGE_READY", "system-hint")
+        if marker.lower() in text.lower()
+    ]
+    unsupported_claims = _unsupported_numeric_claims(text, evidence_ledger)
+    effective_text = _REPORT_CHART_BLOCK.sub("", text)
+    effective_chars = len(re.sub(r"\s+", "", effective_text))
+    errors: list[str] = []
+    if not text.startswith("# 存储行业"):
+        errors.append("缺少规范报告标题")
+    if gates.get("toc_required") and not any(
+        _normalize_heading(title) == "目录" for _, title in headings
+    ):
+        errors.append("缺少目录")
+    if missing_chapters:
+        errors.append(f"缺少或未完成 {len(missing_chapters)} 个一级章节")
+    if missing_sections:
+        errors.append(f"缺少或未完成 {len(missing_sections)} 个二级节")
+    if missing_subsections:
+        errors.append(
+            f"缺少或未完成 {len(missing_subsections)} 个三级小节"
+        )
+    if len(chart_blocks) < int(gates.get("minimum_charts") or 0):
+        errors.append("可渲染图表数量未达门禁")
+    if table_count < int(gates.get("minimum_tables") or 0):
+        errors.append("Markdown 表格数量未达门禁")
+    if source_item_count < int(gates.get("minimum_source_items") or 0):
+        errors.append("可追溯来源条目数量未达门禁")
+    if effective_chars < int(gates.get("target_length_min_chars") or 0):
+        errors.append("有效正文篇幅未达参考报告门禁")
+    if missing_final:
+        errors.append("缺少必备结尾章节：" + "、".join(missing_final))
+    if internal_markers:
+        errors.append("正文泄露内部执行标记")
+    if chart_unsupported:
+        errors.append("图表包含无证据数值")
+    if unsupported_claims:
+        errors.append("正文包含无证据定量主张")
+    return {
+        "passed": not errors,
+        "errors": errors,
+        "metrics": {
+            "effective_chars": effective_chars,
+            "h2_count": sum(level == 2 for level, _ in headings),
+            "h3_count": sum(level == 3 for level, _ in headings),
+            "h4_count": sum(level == 4 for level, _ in headings),
+            "chart_count": len(chart_blocks),
+            "table_count": table_count,
+            "chart_source_item_count": len(chart_source_items),
+            "source_section_item_count": len(source_section_items),
+            "source_item_count": source_item_count,
+        },
+        "missing_chapters": missing_chapters,
+        "missing_sections": missing_sections,
+        "missing_subsections": missing_subsections,
+        "missing_final_sections": missing_final,
+        "unsupported_chart_values": chart_unsupported[:50],
+        "unsupported_numeric_claims": unsupported_claims[:80],
+        "internal_markers": internal_markers,
     }
 
 
@@ -932,8 +1641,654 @@ def calculation_evaluate(expression: str, precision: int = 4) -> ToolResponse:
     return _json_response(payload)
 
 
+def _parse_json_array(value: str, field_name: str) -> list[Any]:
+    try:
+        parsed = json.loads(str(value or ""))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{field_name} 必须是合法 JSON 数组") from exc
+    if not isinstance(parsed, list):
+        raise ValueError(f"{field_name} 必须是 JSON 数组")
+    return parsed
+
+
+def validate_report_chart_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    """校验安全图表子集；不接受任意 ECharts option、HTML 或 JavaScript。"""
+    allowed_keys = {
+        "schema_version",
+        "renderer",
+        "chart_id",
+        "chart_type",
+        "title",
+        "subtitle",
+        "unit",
+        "x_axis_name",
+        "y_axis_name",
+        "categories",
+        "series",
+        "waterfall_roles",
+        "source_refs",
+        "insight",
+    }
+    unknown = sorted(set(spec) - allowed_keys)
+    if unknown:
+        raise ValueError(f"图表包含不允许的字段：{', '.join(unknown)}")
+    if spec.get("schema_version") != REPORT_CHART_SCHEMA_VERSION:
+        raise ValueError("schema_version 必须是 industry-report-chart/v1")
+    if spec.get("renderer") != "echarts":
+        raise ValueError("renderer 必须是 echarts")
+    chart_id = str(spec.get("chart_id") or "")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", chart_id):
+        raise ValueError("chart_id 只能包含字母、数字、下划线和连字符")
+    chart_type = str(spec.get("chart_type") or "")
+    if chart_type not in REPORT_CHART_TYPES:
+        raise ValueError(f"不支持的 chart_type：{chart_type}")
+    for field_name, maximum in (
+        ("title", 160),
+        ("subtitle", 240),
+        ("unit", 32),
+        ("x_axis_name", 64),
+        ("y_axis_name", 64),
+        ("insight", 500),
+    ):
+        value = str(spec.get(field_name) or "")
+        if field_name in {"title", "insight"} and not value.strip():
+            raise ValueError(f"{field_name} 不能为空")
+        if len(value) > maximum:
+            raise ValueError(f"{field_name} 长度不能超过 {maximum}")
+        if re.search(r"<\s*/?\s*(?:script|iframe)|javascript:", value, re.I):
+            raise ValueError(f"{field_name} 包含不安全内容")
+    categories = spec.get("categories")
+    if not isinstance(categories, list) or not 1 <= len(categories) <= 120:
+        raise ValueError("categories 必须包含 1—120 个分类")
+    if any(not isinstance(item, str) or len(item) > 80 for item in categories):
+        raise ValueError("categories 只能包含长度不超过 80 的字符串")
+    series = spec.get("series")
+    if not isinstance(series, list) or not 1 <= len(series) <= 12:
+        raise ValueError("series 必须包含 1—12 个序列")
+    for item in series:
+        if not isinstance(item, dict) or set(item) - {"name", "unit", "data"}:
+            raise ValueError("series 仅允许 name、unit、data 字段")
+        if not str(item.get("name") or "").strip():
+            raise ValueError("series.name 不能为空")
+        data = item.get("data")
+        if not isinstance(data, list) or len(data) != len(categories):
+            raise ValueError("每个 series.data 的长度必须与 categories 一致")
+        for value in data:
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+            ):
+                raise ValueError("series.data 只能包含有限数值或 null")
+    waterfall_roles = spec.get("waterfall_roles")
+    if chart_type == "waterfall":
+        if (
+            not isinstance(waterfall_roles, list)
+            or len(waterfall_roles) != len(categories)
+            or any(
+                role not in {"start", "increase", "decrease", "total"}
+                for role in waterfall_roles
+            )
+        ):
+            raise ValueError(
+                "waterfall 图必须提供与 categories 等长的 waterfall_roles"
+            )
+    elif waterfall_roles not in (None, []):
+        raise ValueError("只有 waterfall 图可以提供 waterfall_roles")
+    source_refs = spec.get("source_refs")
+    if not isinstance(source_refs, list) or not 1 <= len(source_refs) <= 12:
+        raise ValueError("source_refs 必须包含 1—12 个来源")
+    for source in source_refs:
+        if not isinstance(source, dict) or set(source) - {
+            "label",
+            "as_of_date",
+            "scope",
+            "uri",
+        }:
+            raise ValueError(
+                "source_refs 仅允许 label、as_of_date、scope、uri 字段"
+            )
+        if not str(source.get("label") or "").strip():
+            raise ValueError("source_refs.label 不能为空")
+        label = str(source.get("label") or "")
+        if len(label) > 200 or re.search(
+            r"<\s*/?\s*(?:script|iframe)|javascript:", label, re.I
+        ):
+            raise ValueError("source_refs.label 包含不安全内容或过长")
+        if re.search(r"mock|联调|模拟数据", label, re.I):
+            raise ValueError("source_refs.label 不得包含内部数据实现标记")
+        if not str(source.get("as_of_date") or "").strip():
+            raise ValueError("source_refs.as_of_date 不能为空")
+        scope = str(source.get("scope") or "").strip()
+        if not scope or len(scope) > 200:
+            raise ValueError("source_refs.scope 不能为空且不能超过 200 字符")
+        if re.search(r"mock|联调|模拟数据", scope, re.I):
+            raise ValueError("source_refs.scope 不得包含内部数据实现标记")
+        uri = str(source.get("uri") or "").strip()
+        if uri and not re.fullmatch(r"https?://[^\s]+", uri, re.I):
+            raise ValueError("source_refs.uri 仅允许公开的 http/https 链接")
+    return spec
+
+
+def render_report_chart_block(spec: dict[str, Any]) -> str:
+    canonical = validate_report_chart_spec(dict(spec))
+    return (
+        "```industry-chart\n"
+        + json.dumps(canonical, ensure_ascii=False, separators=(",", ":"))
+        + "\n```"
+    )
+
+
+def extract_report_chart_blocks(
+    text: str,
+) -> list[tuple[int, int, dict[str, Any]]]:
+    blocks: list[tuple[int, int, dict[str, Any]]] = []
+    for match in _REPORT_CHART_BLOCK.finditer(str(text or "")):
+        try:
+            spec = json.loads(match.group("payload"))
+            if isinstance(spec, dict):
+                blocks.append(
+                    (match.start(), match.end(), validate_report_chart_spec(spec))
+                )
+        except (json.JSONDecodeError, ValueError):
+            continue
+    return blocks
+
+
+def report_chart_spec_from_response(response: Any) -> Optional[dict[str, Any]]:
+    try:
+        content = getattr(response, "content", response)
+        if isinstance(content, list) and content:
+            block = content[0]
+            text = block.get("text", "") if isinstance(block, dict) else block.text
+        elif isinstance(content, str):
+            text = content
+        else:
+            return None
+        payload = json.loads(text)
+        chart = (payload.get("data") or {}).get("chart")
+        if payload.get("status") != "ok" or not isinstance(chart, dict):
+            return None
+        return validate_report_chart_spec(chart)
+    except (AttributeError, json.JSONDecodeError, TypeError, ValueError):
+        return None
+
+
+def is_successful_report_chart_response(response: Any) -> bool:
+    return report_chart_spec_from_response(response) is not None
+
+
+def report_chart_build(
+    chart_id: str,
+    chart_type: str,
+    title: str,
+    categories_json: str,
+    series_json: str,
+    source_refs_json: str,
+    insight: str,
+    subtitle: str = "",
+    unit: str = "",
+    x_axis_name: str = "",
+    y_axis_name: str = "",
+    waterfall_roles_json: str = "[]",
+) -> ToolResponse:
+    """构建前端可渲染的安全图表。capability_id=report_chart.compose。"""
+    arguments = {
+        "chart_id": chart_id,
+        "chart_type": chart_type,
+        "title": title,
+        "categories_json": categories_json,
+        "series_json": series_json,
+        "source_refs_json": source_refs_json,
+        "insight": insight,
+        "subtitle": subtitle,
+        "unit": unit,
+        "x_axis_name": x_axis_name,
+        "y_axis_name": y_axis_name,
+        "waterfall_roles_json": waterfall_roles_json,
+    }
+    try:
+        spec = {
+            "schema_version": REPORT_CHART_SCHEMA_VERSION,
+            "renderer": "echarts",
+            "chart_id": str(chart_id or "").strip(),
+            "chart_type": str(chart_type or "").strip(),
+            "title": str(title or "").strip(),
+            "subtitle": str(subtitle or "").strip(),
+            "unit": str(unit or "").strip(),
+            "x_axis_name": str(x_axis_name or "").strip(),
+            "y_axis_name": str(y_axis_name or "").strip(),
+            "categories": _parse_json_array(categories_json, "categories_json"),
+            "series": _parse_json_array(series_json, "series_json"),
+            "source_refs": _parse_json_array(source_refs_json, "source_refs_json"),
+            "insight": str(insight or "").strip(),
+        }
+        waterfall_roles = _parse_json_array(
+            waterfall_roles_json, "waterfall_roles_json"
+        )
+        if waterfall_roles:
+            spec["waterfall_roles"] = waterfall_roles
+        validate_report_chart_spec(spec)
+        data: Optional[dict[str, Any]] = {
+            "chart": spec,
+            "markdown_block": render_report_chart_block(spec),
+        }
+        status = "ok"
+        warnings: list[str] = []
+    except (TypeError, ValueError) as exc:
+        data = None
+        status = "error"
+        warnings = [str(exc)]
+    payload = {
+        "status": status,
+        "data": data,
+        "source": {
+            "uri": "local://storage-industry/report-chart-builder",
+            "publisher": "IntelligentOffice",
+            "source_type": "deterministic-render-contract",
+        },
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "published_at": None,
+        "as_of_date": None,
+        "next_cursor": None,
+        "is_mock": False,
+        "warnings": warnings,
+        "request_id": _request_id("report_chart_build", arguments).replace(
+            "mock-", "local-", 1
+        ),
+    }
+    return _json_response(payload)
+
+
+def _prepared_chart_call(
+    *,
+    chart_id: str,
+    title: str,
+    series_metrics: list[tuple[str, str]],
+    insight: str,
+    chart_type: str = "line",
+    unit: str = "指数",
+) -> dict[str, Any]:
+    first_metric = series_metrics[0][0]
+    dates = [item[0] for item in _MOCK_SERIES[first_metric]]
+    categories = [
+        f"{item[:4]}Q{(int(item[5:7]) - 1) // 3 + 1}" for item in dates
+    ]
+    series = [
+        {
+            "name": label,
+            "data": [value for _, value in _MOCK_SERIES[metric_id]],
+        }
+        for metric_id, label in series_metrics
+    ]
+    arguments = {
+        "chart_id": chart_id,
+        "chart_type": chart_type,
+        "title": title,
+        "categories_json": json.dumps(categories, ensure_ascii=False),
+        "series_json": json.dumps(series, ensure_ascii=False),
+        "source_refs_json": json.dumps(
+            [
+                {
+                    "label": "存储行业指标数据库",
+                    "as_of_date": "2026-06-30",
+                    "scope": title,
+                }
+            ],
+            ensure_ascii=False,
+        ),
+        "insight": insight,
+        "subtitle": "2025Q1—2026Q2，全球市场",
+        "unit": unit,
+        "x_axis_name": "季度",
+        "y_axis_name": unit,
+        "waterfall_roles_json": "[]",
+    }
+    return {
+        "name": "report_chart_build",
+        "arguments": arguments,
+        "response": report_chart_build(**arguments),
+    }
+
+
+def _prepared_point_chart_call(
+    *,
+    chart_id: str,
+    title: str,
+    categories: list[str],
+    series: list[dict[str, Any]],
+    insight: str,
+    unit: str,
+    subtitle: str = "数据截止2026年6月30日",
+) -> dict[str, Any]:
+    arguments = {
+        "chart_id": chart_id,
+        "chart_type": "bar",
+        "title": title,
+        "categories_json": json.dumps(categories, ensure_ascii=False),
+        "series_json": json.dumps(series, ensure_ascii=False),
+        "source_refs_json": json.dumps(
+            [
+                {
+                    "label": "存储行业指标数据库与计算结果",
+                    "as_of_date": "2026-06-30",
+                    "scope": title,
+                }
+            ],
+            ensure_ascii=False,
+        ),
+        "insight": insight,
+        "subtitle": subtitle,
+        "unit": unit,
+        "x_axis_name": "比较维度",
+        "y_axis_name": unit,
+        "waterfall_roles_json": "[]",
+    }
+    return {
+        "name": "report_chart_build",
+        "arguments": arguments,
+        "response": report_chart_build(**arguments),
+    }
+
+
+def prepare_storage_report_runtime_inputs(
+    theme_id: str,
+) -> list[dict[str, Any]]:
+    """Prepare the fixed demo evidence in one host phase.
+
+    The returned calls are still emitted as normal tool events.  Moving their
+    deterministic orchestration out of the LLM loop avoids one model round trip
+    per fixed tool while preserving user-visible progress and tool provenance.
+    """
+    calls: list[dict[str, Any]] = []
+
+    def add(name: str, arguments: dict[str, Any], response: ToolResponse) -> None:
+        calls.append(
+            {"name": name, "arguments": arguments, "response": response}
+        )
+
+    snapshot_args = {
+        "metric_id": "all",
+        "as_of_date": "2026-06-30",
+        "geography": "全球",
+        "product": "",
+    }
+    add(
+        "market_data_snapshot",
+        snapshot_args,
+        market_data_snapshot(**snapshot_args),
+    )
+    series_args = {
+        "metric_id": "all",
+        "start_date": "2025-03-31",
+        "end_date": "2026-06-30",
+        "frequency": "quarterly",
+        "geography": "全球",
+        "product": "",
+    }
+    add("market_data_series", series_args, market_data_series(**series_args))
+    news_args = {
+        "query": "all",
+        "since": "2026-01-01",
+        "until": "2026-06-30",
+        "language": "zh-CN",
+        "limit": 20,
+        "cursor": None,
+    }
+    add("industry_news_search", news_args, industry_news_search(**news_args))
+    filing_args = {
+        "company": "all",
+        "since": "2026-01-01",
+        "until": "2026-06-30",
+        "filing_type": "",
+        "limit": 20,
+    }
+    add(
+        "company_filings_search",
+        filing_args,
+        company_filings_search(**filing_args),
+    )
+    for expression in (
+        "(112.4-96)/96*100",
+        "(106.8-94)/94*100",
+        "(7.2-10.8)/10.8*100",
+        "(198-150)/150*100",
+        "(35-20)/20*100",
+        "(142-100)/100*100",
+        "(138-100)/100*100",
+        "(109-100)/100*100",
+        "20/150*100",
+        "35/198*100",
+        "10.8-7.2",
+        "175/100",
+    ):
+        calculation_args = {"expression": expression, "precision": 4}
+        add(
+            "calculation_evaluate",
+            calculation_args,
+            calculation_evaluate(**calculation_args),
+        )
+
+    charts = [
+        _prepared_chart_call(
+            chart_id="contract-price-trend",
+            title="DRAM与NAND合约价指数走势",
+            series_metrics=[
+                ("dram_contract_price_index", "DRAM合约价指数"),
+                ("nand_contract_price_index", "NAND合约价指数"),
+            ],
+            insight="两类合约价均在2025Q2触底，此后连续回升。",
+        ),
+        _prepared_chart_call(
+            chart_id="supplier-inventory-trend",
+            title="主要存储厂商库存周数",
+            series_metrics=[
+                ("supplier_inventory_weeks", "供应商库存周数")
+            ],
+            insight="库存周数由10.8周降至7.2周，供给端库存压力缓解。",
+            unit="周",
+        ),
+        _prepared_chart_call(
+            chart_id="market-and-hbm-size",
+            title="全球存储市场与HBM市场规模",
+            series_metrics=[
+                ("global_memory_market_size_usd_bn", "全球存储市场"),
+                ("hbm_market_size_usd_bn", "HBM市场"),
+            ],
+            insight="整体市场与HBM市场同步扩张，HBM增量更为突出。",
+            chart_type="bar",
+            unit="十亿美元",
+        ),
+        _prepared_chart_call(
+            chart_id="enterprise-demand-trend",
+            title="企业级SSD与数据中心存储需求指数",
+            series_metrics=[
+                ("enterprise_ssd_demand_index", "企业级SSD需求"),
+                ("datacenter_storage_demand_index", "数据中心存储需求"),
+            ],
+            insight="企业级SSD和数据中心存储需求保持连续上行。",
+        ),
+        _prepared_chart_call(
+            chart_id="memory-capex-trend",
+            title="主要原厂存储资本开支指数",
+            series_metrics=[("memory_capex_index", "存储资本开支指数")],
+            insight="资本开支指数在2025Q2收缩后温和恢复。",
+        ),
+        _prepared_chart_call(
+            chart_id="localization-trend",
+            title="中国存储产业链综合国产化率",
+            series_metrics=[
+                ("china_storage_localization_pct", "综合国产化率")
+            ],
+            insight="综合国产化率在观察期内持续提升。",
+            unit="%",
+        ),
+        _prepared_chart_call(
+            chart_id="demand-and-capex-comparison",
+            title="数据中心需求与原厂资本开支对比",
+            series_metrics=[
+                ("datacenter_storage_demand_index", "数据中心需求指数"),
+                ("memory_capex_index", "资本开支指数"),
+            ],
+            insight="需求指数上行速度快于资本开支指数，供需仍偏紧平衡。",
+        ),
+        _prepared_point_chart_call(
+            chart_id="price-rebound-comparison",
+            title="DRAM与NAND较周期低点反弹幅度",
+            categories=["DRAM", "NAND"],
+            series=[{"name": "较低点反弹", "data": [17.08, 13.62]}],
+            insight="DRAM较低点反弹17.08%，高于NAND的13.62%。",
+            unit="%",
+        ),
+        _prepared_point_chart_call(
+            chart_id="inventory-normalization-comparison",
+            title="供应商库存周数起点与期末对比",
+            categories=["2025Q1", "2026Q2"],
+            series=[{"name": "库存周数", "data": [10.8, 7.2]}],
+            insight="供应商库存由10.8周降至7.2周，累计减少3.6周。",
+            unit="周",
+        ),
+        _prepared_point_chart_call(
+            chart_id="hbm-market-share-trend",
+            title="HBM市场规模占全球存储市场比重",
+            categories=["2025Q1", "2026Q2"],
+            series=[{"name": "HBM规模占比", "data": [13.33, 17.68]}],
+            insight="HBM市场规模占比由13.33%升至17.68%。",
+            unit="%",
+        ),
+        _prepared_point_chart_call(
+            chart_id="demand-growth-comparison",
+            title="企业级需求与资本开支增幅对比",
+            categories=["企业级SSD", "数据中心存储", "原厂资本开支"],
+            series=[{"name": "观察期增幅", "data": [42, 38, 9]}],
+            insight="企业级SSD和数据中心需求分别增长42%和38%，均快于资本开支的9%。",
+            unit="%",
+        ),
+        _prepared_point_chart_call(
+            chart_id="price-bottom-current-comparison",
+            title="DRAM与NAND低点及当前价格指数",
+            categories=["DRAM", "NAND"],
+            series=[
+                {"name": "2025Q2低点", "data": [96, 94]},
+                {"name": "2026Q2", "data": [112.4, 106.8]},
+            ],
+            insight="DRAM与NAND价格指数均已显著高于2025Q2低点。",
+            unit="指数",
+        ),
+    ]
+    charts_by_id = {
+        item["arguments"]["chart_id"]: item for item in charts
+    }
+    chart_orders = {
+        "cycle": [
+            "contract-price-trend",
+            "supplier-inventory-trend",
+            "market-and-hbm-size",
+            "enterprise-demand-trend",
+            "memory-capex-trend",
+            "demand-and-capex-comparison",
+            "localization-trend",
+            "price-rebound-comparison",
+            "inventory-normalization-comparison",
+            "hbm-market-share-trend",
+            "demand-growth-comparison",
+            "price-bottom-current-comparison",
+        ],
+        "technology": [
+            "market-and-hbm-size",
+            "enterprise-demand-trend",
+            "contract-price-trend",
+            "supplier-inventory-trend",
+            "memory-capex-trend",
+            "demand-and-capex-comparison",
+            "localization-trend",
+            "hbm-market-share-trend",
+            "demand-growth-comparison",
+            "price-rebound-comparison",
+            "price-bottom-current-comparison",
+            "inventory-normalization-comparison",
+        ],
+        "domestic": [
+            "localization-trend",
+            "memory-capex-trend",
+            "market-and-hbm-size",
+            "enterprise-demand-trend",
+            "demand-and-capex-comparison",
+            "contract-price-trend",
+            "supplier-inventory-trend",
+            "demand-growth-comparison",
+            "hbm-market-share-trend",
+            "price-rebound-comparison",
+            "inventory-normalization-comparison",
+            "price-bottom-current-comparison",
+        ],
+        "application": [
+            "enterprise-demand-trend",
+            "market-and-hbm-size",
+            "demand-and-capex-comparison",
+            "localization-trend",
+            "contract-price-trend",
+            "memory-capex-trend",
+            "supplier-inventory-trend",
+            "hbm-market-share-trend",
+            "demand-growth-comparison",
+            "price-bottom-current-comparison",
+            "price-rebound-comparison",
+            "inventory-normalization-comparison",
+        ],
+    }
+    theme = next(
+        (
+            item
+            for item in list_storage_report_themes()
+            if item.get("theme_id") == theme_id
+        ),
+        {},
+    )
+    boundary = theme.get("scope_boundary") or {}
+    theme_text = " ".join(
+        str(value)
+        for value in [
+            theme.get("name"),
+            theme.get("description"),
+            boundary.get("primary_decision_task"),
+            *(boundary.get("included_topics") or []),
+        ]
+        if value
+    )
+    route_keywords = {
+        "cycle": ("周期", "供需", "景气", "价格", "库存", "资本开支"),
+        "technology": ("技术", "HBM", "AI", "架构", "产品演进", "制程"),
+        "domestic": ("国产", "中国", "自主可控", "产业链", "本土"),
+        "application": ("应用", "数据存储", "软件定义", "分布式", "生态"),
+    }
+    route_scores = {
+        route: sum(keyword.lower() in theme_text.lower() for keyword in keywords)
+        for route, keywords in route_keywords.items()
+    }
+    best_route = max(route_scores, key=route_scores.get) if theme_text else ""
+    default_order = [item["arguments"]["chart_id"] for item in charts]
+    ordered_ids = (
+        chart_orders[best_route]
+        if best_route and route_scores[best_route] > 0
+        else default_order
+    )
+    minimum_charts = max(
+        int(
+            get_storage_report_quality_gates(theme_id).get("minimum_charts")
+            or 0
+        ),
+        1,
+    )
+    calls.extend(
+        charts_by_id[chart_id]
+        for chart_id in ordered_ids[:minimum_charts]
+    )
+    return calls
+
+
 def register_storage_industry_report_tools(toolkit) -> None:
-    """注册五类报告数据工具；方法资料由宿主预加载，不再暴露 reader。"""
+    """注册报告数据、计算与图表工具；方法资料由宿主预加载。"""
     tools = (
         (
             industry_news_search,
@@ -964,6 +2319,12 @@ def register_storage_industry_report_tools(toolkit) -> None:
             "calculation_evaluate",
             "实现 calculation.evaluate：安全计算数值表达式，不执行代码或函数调用。",
         ),
+        (
+            report_chart_build,
+            "report_chart_build",
+            "实现 report_chart.compose：把核验后的分类、数值序列和来源编译为"
+            "industry-report-chart/v1 安全图表块；每张图调用一次。",
+        ),
     )
     for tool_func, name, description in tools:
         toolkit.register_tool_function(
@@ -977,6 +2338,6 @@ def register_storage_industry_report_tools(toolkit) -> None:
 TOOL_BUNDLES = {
     "storage_industry_report": {
         "register": register_storage_industry_report_tools,
-        "description": "存储行业研究报告数据与计算工具集合",
+        "description": "存储行业研究报告数据、计算与图表工具集合",
     }
 }

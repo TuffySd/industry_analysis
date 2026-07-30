@@ -6,7 +6,7 @@
     "market_data.snapshot": "market_data_snapshot",
     "market_data.series": "market_data_series",
     "company_filings.search": "company_filings_search",
-    "calculation.evaluate": "calculation_evaluate"
+    "calculation.evaluate": "calculation_evaluate",
+    "report_chart.compose": "report_chart_build"
   }
 }
-

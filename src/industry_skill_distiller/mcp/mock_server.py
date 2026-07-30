@@ -73,7 +73,11 @@ class MockMCPServer:
         if override == "malformed":
             result = {"status": "ok", "is_mock": True}
         elif override in {"rate_limited", "timeout", "forbidden"}:
-            status = override if name != "calculation_evaluate" else "error"
+            status = (
+                "error"
+                if name in {"calculation_evaluate", "report_chart_build"}
+                else override
+            )
             result = self._envelope(
                 name,
                 status=status,
@@ -90,6 +94,8 @@ class MockMCPServer:
             result = self._filings(arguments, override)
         elif name == "calculation_evaluate":
             result = self._calculate(arguments)
+        elif name == "report_chart_build":
+            result = self._chart(arguments)
         else:
             raise MCPContractError(f"Mock server has no handler for {name}")
         if validate_output:
@@ -205,6 +211,80 @@ class MockMCPServer:
                 warnings=[f"Calculation rejected: {type(exc).__name__}"],
             )
 
+    def _chart(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            categories = json.loads(arguments["categories_json"])
+            series = json.loads(arguments["series_json"])
+            source_refs = json.loads(arguments["source_refs_json"])
+            if not isinstance(categories, list) or not categories:
+                raise ValueError("categories_json must be a non-empty array")
+            if not isinstance(series, list) or not series:
+                raise ValueError("series_json must be a non-empty array")
+            if not isinstance(source_refs, list) or not source_refs:
+                raise ValueError("source_refs_json must be a non-empty array")
+            if any(
+                not isinstance(item, dict)
+                or not item.get("label")
+                or not item.get("as_of_date")
+                or not item.get("scope")
+                for item in source_refs
+            ):
+                raise ValueError(
+                    "each source requires label, as_of_date, and scope"
+                )
+            if any(
+                not isinstance(item, dict)
+                or not isinstance(item.get("data"), list)
+                or len(item["data"]) != len(categories)
+                for item in series
+            ):
+                raise ValueError("series data length must match categories")
+            chart = {
+                "schema_version": "industry-report-chart/v1",
+                "renderer": "echarts",
+                "chart_id": arguments["chart_id"],
+                "chart_type": arguments["chart_type"],
+                "title": arguments["title"],
+                "subtitle": arguments.get("subtitle", ""),
+                "unit": arguments.get("unit", ""),
+                "x_axis_name": arguments.get("x_axis_name", ""),
+                "y_axis_name": arguments.get("y_axis_name", ""),
+                "categories": categories,
+                "series": series,
+                "source_refs": source_refs,
+                "insight": arguments["insight"],
+            }
+            waterfall_roles = json.loads(
+                arguments.get("waterfall_roles_json", "[]")
+            )
+            if waterfall_roles:
+                chart["waterfall_roles"] = waterfall_roles
+            if arguments["chart_type"] == "waterfall" and (
+                len(waterfall_roles) != len(categories)
+                or any(
+                    role not in {"start", "increase", "decrease", "total"}
+                    for role in waterfall_roles
+                )
+            ):
+                raise ValueError("invalid waterfall_roles_json")
+            markdown_block = (
+                "```industry-chart\n"
+                + json.dumps(chart, ensure_ascii=False, separators=(",", ":"))
+                + "\n```"
+            )
+            return self._envelope(
+                "report_chart_build",
+                status="ok",
+                data={"chart": chart, "markdown_block": markdown_block},
+            )
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            return self._envelope(
+                "report_chart_build",
+                status="error",
+                data=None,
+                warnings=[f"Chart rejected: {type(exc).__name__}"],
+            )
+
     def _envelope(
         self,
         name: str,
@@ -303,4 +383,3 @@ class MockMCPServer:
             if response is not None:
                 sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
                 sys.stdout.flush()
-

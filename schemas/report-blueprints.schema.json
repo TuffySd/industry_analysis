@@ -3,10 +3,38 @@
   "$id": "report-blueprints.schema.json",
   "title": "Topic-oriented Report Blueprints",
   "type": "object",
-  "required": ["schema_version", "clarification_prompt", "themes"],
+  "required": [
+    "schema_version",
+    "clarification_prompt",
+    "theme_taxonomy",
+    "themes"
+  ],
   "properties": {
     "schema_version": {"type": "string"},
     "clarification_prompt": {"type": "string", "minLength": 1},
+    "theme_taxonomy": {
+      "type": "object",
+      "required": [
+        "abstraction_axis",
+        "granularity_rule",
+        "specific_topic_policy",
+        "minimum_core_report_support"
+      ],
+      "properties": {
+        "abstraction_axis": {
+          "type": "string",
+          "enum": ["domain-and-decision-task"]
+        },
+        "granularity_rule": {"type": "string", "minLength": 1},
+        "specific_topic_policy": {"type": "string", "minLength": 1},
+        "minimum_core_report_support": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        }
+      },
+      "additionalProperties": false
+    },
     "themes": {
       "type": "array",
       "minItems": 1,
@@ -16,6 +44,10 @@
           "theme_id",
           "name",
           "description",
+          "abstraction_level",
+          "scope_boundary",
+          "differentiation",
+          "cross_report_support",
           "aliases",
           "use_when",
           "source_document_ids",
@@ -32,6 +64,69 @@
           "theme_id": {"type": "string", "minLength": 1},
           "name": {"type": "string", "minLength": 1},
           "description": {"type": "string", "minLength": 1},
+          "abstraction_level": {
+            "type": "string",
+            "enum": ["domain-and-decision-task"]
+          },
+          "scope_boundary": {
+            "type": "object",
+            "required": [
+              "primary_decision_task",
+              "included_topics",
+              "excluded_topics",
+              "specific_topics_as_subsections"
+            ],
+            "properties": {
+              "primary_decision_task": {"type": "string", "minLength": 1},
+              "included_topics": {
+                "type": "array",
+                "minItems": 3,
+                "items": {"type": "string", "minLength": 1}
+              },
+              "excluded_topics": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string", "minLength": 1}
+              },
+              "specific_topics_as_subsections": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1}
+              }
+            },
+            "additionalProperties": false
+          },
+          "differentiation": {"type": "string", "minLength": 1},
+          "cross_report_support": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "document_id",
+                "support_role",
+                "whole_report_basis",
+                "evidence_ids"
+              ],
+              "properties": {
+                "document_id": {"type": "string", "minLength": 1},
+                "support_role": {
+                  "type": "string",
+                  "enum": ["core", "supporting"]
+                },
+                "whole_report_basis": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {"type": "string", "minLength": 1}
+                },
+                "evidence_ids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {"type": "string", "minLength": 1}
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "aliases": {
             "type": "array",
             "minItems": 1,
@@ -81,7 +176,9 @@
                 "evidence_requirements",
                 "analysis_methods",
                 "required_outputs",
-                "writing_requirements"
+                "writing_requirements",
+                "source_anchors",
+                "sections"
               ],
               "properties": {
                 "chapter_id": {"type": "string", "minLength": 1},
@@ -115,6 +212,170 @@
                   "type": "array",
                   "minItems": 1,
                   "items": {"type": "string", "minLength": 1}
+                },
+                "source_anchors": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "document_id",
+                      "evidence_ids",
+                      "method_ids",
+                      "inherited_structure"
+                    ],
+                    "properties": {
+                      "document_id": {"type": "string", "minLength": 1},
+                      "evidence_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {"type": "string", "minLength": 1}
+                      },
+                      "method_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {"type": "string", "minLength": 1}
+                      },
+                      "inherited_structure": {"type": "string", "minLength": 1}
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "sections": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "section_id",
+                      "title",
+                      "objective",
+                      "questions",
+                      "evidence_requirements",
+                      "analysis_methods",
+                      "required_outputs",
+                      "visual_requirements",
+                      "source_anchors",
+                      "subsections"
+                    ],
+                    "properties": {
+                      "section_id": {"type": "string", "minLength": 1},
+                      "title": {"type": "string", "minLength": 1},
+                      "objective": {"type": "string", "minLength": 1},
+                      "questions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {"type": "string", "minLength": 1}
+                      },
+                      "evidence_requirements": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {"type": "string", "minLength": 1}
+                      },
+                      "analysis_methods": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {"type": "string", "minLength": 1}
+                      },
+                      "required_outputs": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {"type": "string", "minLength": 1}
+                      },
+                      "visual_requirements": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "chart_type",
+                            "analytical_purpose",
+                            "data_requirements",
+                            "source_requirements"
+                          ],
+                          "properties": {
+                            "chart_type": {
+                              "type": "string",
+                              "enum": [
+                                "line",
+                                "bar",
+                                "stacked_bar",
+                                "area",
+                                "pie",
+                                "scatter",
+                                "waterfall",
+                                "table",
+                                "diagram"
+                              ]
+                            },
+                            "analytical_purpose": {"type": "string", "minLength": 1},
+                            "data_requirements": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {"type": "string", "minLength": 1}
+                            },
+                            "source_requirements": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {"type": "string", "minLength": 1}
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "source_anchors": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "document_id",
+                            "evidence_ids",
+                            "method_ids",
+                            "inherited_structure"
+                          ],
+                          "properties": {
+                            "document_id": {"type": "string", "minLength": 1},
+                            "evidence_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {"type": "string", "minLength": 1}
+                            },
+                            "method_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {"type": "string", "minLength": 1}
+                            },
+                            "inherited_structure": {"type": "string", "minLength": 1}
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "subsections": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "subsection_id",
+                            "title",
+                            "purpose",
+                            "required_outputs"
+                          ],
+                          "properties": {
+                            "subsection_id": {"type": "string", "minLength": 1},
+                            "title": {"type": "string", "minLength": 1},
+                            "purpose": {"type": "string", "minLength": 1},
+                            "required_outputs": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {"type": "string", "minLength": 1}
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "additionalProperties": false
@@ -129,11 +390,18 @@
             "type": "object",
             "required": [
               "reference_length_stats",
+              "reference_maturity_stats",
               "target_length_chars",
               "target_length_min_chars",
               "target_length_max_chars",
               "target_length_basis",
               "minimum_chapters",
+              "toc_required",
+              "minimum_second_level_sections",
+              "minimum_third_level_sections",
+              "minimum_charts",
+              "chart_contract",
+              "allowed_chart_types",
               "minimum_quantitative_exhibits",
               "minimum_tables",
               "minimum_source_items",
@@ -162,11 +430,59 @@
                 },
                 "additionalProperties": false
               },
+              "reference_maturity_stats": {
+                "type": "object",
+                "required": [
+                  "source_count",
+                  "median_toc_entries",
+                  "maximum_toc_depth",
+                  "median_level_1_headings",
+                  "median_level_2_headings",
+                  "median_level_3_headings",
+                  "median_body_visual_exhibits",
+                  "median_table_exhibits"
+                ],
+                "properties": {
+                  "source_count": {"type": "integer", "minimum": 1},
+                  "median_toc_entries": {"type": "integer", "minimum": 0},
+                  "maximum_toc_depth": {"type": "integer", "minimum": 0, "maximum": 3},
+                  "median_level_1_headings": {"type": "integer", "minimum": 0},
+                  "median_level_2_headings": {"type": "integer", "minimum": 0},
+                  "median_level_3_headings": {"type": "integer", "minimum": 0},
+                  "median_body_visual_exhibits": {"type": "integer", "minimum": 0},
+                  "median_table_exhibits": {"type": "integer", "minimum": 0}
+                },
+                "additionalProperties": false
+              },
               "target_length_chars": {"type": "string", "minLength": 1},
               "target_length_min_chars": {"type": "integer", "minimum": 5000},
               "target_length_max_chars": {"type": "integer", "minimum": 5000},
               "target_length_basis": {"type": "string", "minLength": 1},
               "minimum_chapters": {"type": "integer", "minimum": 5},
+              "toc_required": {"type": "boolean"},
+              "minimum_second_level_sections": {"type": "integer", "minimum": 10},
+              "minimum_third_level_sections": {"type": "integer", "minimum": 0},
+              "minimum_charts": {"type": "integer", "minimum": 1},
+              "chart_contract": {
+                "type": "string",
+                "enum": ["industry-report-chart/v1"]
+              },
+              "allowed_chart_types": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "line",
+                    "bar",
+                    "stacked_bar",
+                    "area",
+                    "pie",
+                    "scatter",
+                    "waterfall"
+                  ]
+                }
+              },
               "minimum_quantitative_exhibits": {"type": "integer", "minimum": 1},
               "minimum_tables": {"type": "integer", "minimum": 1},
               "minimum_source_items": {"type": "integer", "minimum": 1},

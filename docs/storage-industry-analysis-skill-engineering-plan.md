@@ -2,7 +2,7 @@
 
 > 文档状态：实施基线 v2.2  
 > 日期：2026-07-24  
-> 适用阶段：8 份真实报告蒸馏已通过，待领域复核和生产 MCP 数据源接入  
+> 适用阶段：支持对 `reports/` 中数量可变的真实报告集合执行增量或全量蒸馏，待领域复核和生产 MCP 数据源接入
 > 最终使用方：公司内部 ReAct（Reason + Act）Agent  
 > 暂定 Skill 名称：`generate-storage-industry-report`  
 > 必选输出：目标目录中的 `SKILL.md`
@@ -33,12 +33,12 @@
 4. 系统以原子方式把通过门禁的 `SKILL.md` 及可选配套资源发布到目标输出目录。
 5. 验证环节由参考 ReAct Agent 加载该 Skill，并通过 Mock MCP 工具完成端到端报告生成测试。
 
-当前仓库已经实现并用真实样本验证第一版可运行流水线：标准库 DOCX 解析、可选 PDF 后端、OpenAI-compatible LLM adapter、报告登记和分阶段增量缓存、三阶段结构化蒸馏、两种 portable Skill 编译、五类 MCP 工具契约、确定性 Mock MCP、生产 handler 契约边界、原子发布和自动测试。当前 notebook 所示接口已完成健康检查和正式蒸馏；公司新闻、行情和披露生产数据源尚未接入。
+当前仓库已经实现并用真实样本验证第一版可运行流水线：标准库 DOCX 解析、可选 PDF 后端、OpenAI-compatible LLM adapter、报告登记和分阶段增量缓存、三阶段结构化蒸馏、两种 portable Skill 编译、六类 MCP 工具契约（含结构化图表）、确定性本地演示工具、生产 handler 契约边界、原子发布和自动测试。当前配置的模型接口已完成健康检查和正式蒸馏；公司新闻、行情和披露生产数据源尚未接入。
 
 本轮验证基线：
 
-- 8 份 PDF，共 388 页，全部通过文本解析和证据 span 建立；
-- 生成 35 张单报告方法卡，并合成为 2 套报告骨架和 7 个分析维度；
+- 参考报告数量由 `reports/` 目录动态决定；每次运行按内容哈希登记、去重并建立证据 span；
+- 单报告方法卡、报告骨架和分析维度均由当前资料集合重新提炼，数量不得固化为初始迭代快照；
 - 当前中文发布版本为 `0.1.0+c9afbb0c`，包含 `SKILL.md`、8 个 references、reference 索引、MCP tool contracts 和 manifest；
 - 23 项单元测试、portable Skill 校验、skill-creator 基础校验和 10 个 Mock MCP 场景全部通过；
 - 已验证模型/Mock 缓存隔离、报告画像与方法卡分块断点续跑、Schema 自动修复、证据短 ID 唯一映射和原子发布；
