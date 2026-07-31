@@ -18,6 +18,7 @@ class PathsConfig:
     schemas_dir: Path
     mcp_contracts_file: Path
     mcp_bindings_file: Path
+    standard_report_framework_file: Path
 
 
 @dataclass(frozen=True)
@@ -135,6 +136,9 @@ def load_config(path: Path) -> AppConfig:
         schemas_dir=resolve_path("schemas_dir"),
         mcp_contracts_file=resolve_path("mcp_contracts_file"),
         mcp_bindings_file=resolve_path("mcp_bindings_file"),
+        standard_report_framework_file=resolve_path(
+            "standard_report_framework_file"
+        ),
     )
 
     raw_llm = _required(data, "llm", "config")

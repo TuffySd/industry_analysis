@@ -8,7 +8,8 @@
     "dist_dir": "dist/generate-storage-industry-report",
     "schemas_dir": "schemas",
     "mcp_contracts_file": "mcp/contracts/tools.json",
-    "mcp_bindings_file": "config/mcp-bindings.production.example.json"
+    "mcp_bindings_file": "config/mcp-bindings.production.example.json",
+    "standard_report_framework_file": "config/standard-industry-report-framework.json"
   },
   "llm": {
     "provider": "openai_compatible",
@@ -17,7 +18,8 @@
     "model_env": "INDUSTRY_LLM_MODEL",
     "allowed_base_url_hosts": [
       "llm-gateway.example.internal",
-      "api.juheai.top"
+      "api.juheai.top",
+      "api.siliconflow.cn"
     ],
     "timeout_seconds": 900,
     "max_retries": 2,

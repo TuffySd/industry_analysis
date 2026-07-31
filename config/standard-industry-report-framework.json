@@ -1,0 +1,585 @@
+{
+  "schema_version": "1.0",
+  "framework_id": "standard-industry-report",
+  "name": "浦发银行标准行业研究报告",
+  "default_title": "浦发银行 XX 行业研究报告",
+  "description": "依据《行业分析框架_文字版.docx》固化的唯一行业研究报告结构。历史研报只提供分析方法、证据与写作经验，不得改变本框架的章节层级、顺序和名称。",
+  "source_document": "行业分析框架_文字版.docx",
+  "target_readers": [
+    "银行行业研究人员",
+    "授信审批与风险管理人员",
+    "客户经营与产品管理人员"
+  ],
+  "outline": [
+    {
+      "section_id": "1",
+      "title": "行业总体情况",
+      "level": 1,
+      "required": true,
+      "objective": "建立行业范围、发展状态、产业链、趋势和信贷投向的完整事实基础。",
+      "questions": [
+        "研究对象的边界、发展阶段、供需格局、技术路线和产业链位置是什么？",
+        "行业未来趋势、核心驱动和信贷投向含义是什么？"
+      ],
+      "evidence_requirements": [
+        "历史研报中的行业定义、市场、供需、技术、产业链和趋势证据",
+        "所有定量事实保留来源、时点、单位和统计口径"
+      ],
+      "required_outputs": [
+        "行业总体判断",
+        "核心指标与证据",
+        "未来趋势与信贷投向含义"
+      ],
+      "children": [
+        {
+          "section_id": "1.1",
+          "title": "行业定义与范围",
+          "level": 2,
+          "required": true,
+          "objective": "界定研究行业的覆盖范围、国标行业对应关系和行业定义。",
+          "questions": [
+            "行业覆盖哪些产品、业务、产业环节和国标类别？",
+            "行业定义及排除边界是什么？"
+          ],
+          "evidence_requirements": [
+            "行业分类、产品边界和术语口径证据"
+          ],
+          "required_outputs": [
+            "行业覆盖范围",
+            "行业定义"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "1.2",
+          "title": "行业政策体系",
+          "level": 2,
+          "required": true,
+          "objective": "梳理中央、主管部门、金融监管机构和地区政策，并提炼政策导向。",
+          "questions": [
+            "近年重要政策及配套措施是什么？",
+            "政策支持、限制和关键指标要求指向哪些领域？"
+          ],
+          "evidence_requirements": [
+            "政策名称、发布机构、发布日期、适用范围和核心条款"
+          ],
+          "required_outputs": [
+            "近年重要政策清单",
+            "行业政策导向判断"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "1.3",
+          "title": "行业发展情况",
+          "level": 2,
+          "required": true,
+          "objective": "分析国际和国内发展概况、竞争格局以及供需价格运行状态。",
+          "questions": [
+            "行业处于什么发展和周期阶段？",
+            "国内外市场规模、区域分布、竞争、供需和价格有何差异？"
+          ],
+          "evidence_requirements": [
+            "市场规模、周期、区域、创新、投融资、进出口、竞争和供需价格数据"
+          ],
+          "required_outputs": [
+            "国内外发展对比",
+            "竞争格局判断",
+            "供需与价格判断"
+          ],
+          "children": [
+            {
+              "section_id": "1.3.1",
+              "title": "行业发展概况",
+              "level": 3,
+              "required": true,
+              "objective": "分别说明国际、国内发展历程、阶段、规模、区域分布和差距。",
+              "questions": [
+                "国际和国内行业发展到什么阶段？",
+                "我国与国际先进水平的差距体现在哪里？"
+              ],
+              "evidence_requirements": [
+                "国际和国内市场规模、发展历程、渗透率、创新、投融资、进出口和区域数据"
+              ],
+              "required_outputs": [
+                "国际情况",
+                "国内情况",
+                "国内外差距"
+              ],
+              "children": []
+            },
+            {
+              "section_id": "1.3.2",
+              "title": "行业竞争格局",
+              "level": 3,
+              "required": false,
+              "objective": "分析市场结构、集中度、行业壁垒和竞争格局变化趋势。",
+              "questions": [
+                "市场集中度、进入壁垒和主要竞争主体如何变化？"
+              ],
+              "evidence_requirements": [
+                "市场份额、集中度、竞争主体和壁垒证据"
+              ],
+              "required_outputs": [
+                "竞争格局及变化趋势"
+              ],
+              "children": []
+            },
+            {
+              "section_id": "1.3.3",
+              "title": "供求情况",
+              "level": 3,
+              "required": false,
+              "objective": "从供给能力与结构、需求总量与结构、价格水平与机制三个方面分析行业运行。",
+              "questions": [
+                "产能、产量、利用率、进出口和供给弹性如何？",
+                "需求总量、结构、弹性和满足程度如何？",
+                "价格趋势、形成机制和合理区间如何？"
+              ],
+              "evidence_requirements": [
+                "产能、产量、利用率、进出口、需求、价格及其时间序列和口径"
+              ],
+              "required_outputs": [
+                "供应情况分析",
+                "需求情况分析",
+                "价格情况分析"
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "section_id": "1.4",
+          "title": "主要产品及技术路线",
+          "level": 2,
+          "required": false,
+          "objective": "比较主要产品的特点和应用，并分析技术路线、成熟度、壁垒和迭代影响。",
+          "questions": [
+            "主要产品在性能、价格、应用和目标市场方面有何差异？",
+            "主要技术路线的原理、路径、优劣势、成熟度和壁垒是什么？"
+          ],
+          "evidence_requirements": [
+            "产品分类、应用、性能、成本、价格、工艺流程和技术成熟度证据"
+          ],
+          "required_outputs": [
+            "主要产品简介",
+            "主要技术路线比较"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "1.5",
+          "title": "行业成本费用构成",
+          "level": 2,
+          "required": false,
+          "objective": "拆解行业成本费用结构及不同规模、生命周期企业的成本特点。",
+          "questions": [
+            "生产、销售、管理、财务和研发费用如何构成？",
+            "核心原材料、设备和能源成本如何影响行业盈利？"
+          ],
+          "evidence_requirements": [
+            "成本费用占比、核心投入价格和企业分组数据"
+          ],
+          "required_outputs": [
+            "成本费用构成",
+            "成本费用特点"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "1.6",
+          "title": "所属产业链情况",
+          "level": 2,
+          "required": true,
+          "objective": "呈现产业链结构、关键环节、价值分布、行业位置和议价能力。",
+          "questions": [
+            "产业链上中下游包含哪些环节、产品和应用场景？",
+            "关键环节、价值分布、供需周期和议价能力如何？"
+          ],
+          "evidence_requirements": [
+            "产业链结构、环节主体、产品流、价值量和供需关系证据"
+          ],
+          "required_outputs": [
+            "产业链整体情况",
+            "产业链各环节分析"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "1.7",
+          "title": "未来展望",
+          "level": 2,
+          "required": true,
+          "objective": "结合政策、周期、供需和技术因素形成行业趋势、价格、商机和情景判断。",
+          "questions": [
+            "行业结构、供需、价格和商业机会将如何演进？",
+            "哪些核心因素会改变基准判断，其影响程度和范围如何？"
+          ],
+          "evidence_requirements": [
+            "历史趋势、领先指标、政策、技术和情景假设"
+          ],
+          "required_outputs": [
+            "基准展望",
+            "核心驱动因素",
+            "情景与反证条件"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "1.8",
+          "title": "行业信贷投向策略",
+          "level": 2,
+          "required": false,
+          "objective": "结合产业政策、银行战略和资产质量明确行业总体信贷投向。",
+          "questions": [
+            "哪些细分领域应积极支持、审慎介入或限制退出？"
+          ],
+          "evidence_requirements": [
+            "产业政策、行业景气、竞争、风险和企业质量证据"
+          ],
+          "required_outputs": [
+            "总体投向策略",
+            "积极支持和审慎介入领域"
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "section_id": "2",
+      "title": "代表企业竞争力分析",
+      "level": 1,
+      "required": false,
+      "objective": "从国际和国内代表企业的经营与财务表现识别行业竞争力和授信客群特征。",
+      "questions": [
+        "代表企业的市场地位、经营模式、核心能力和财务特征是什么？",
+        "我行授信客群与行业代表企业相比处于什么水平？"
+      ],
+      "evidence_requirements": [
+        "企业产量、份额、排名、经营指标、近三年财务数据和授信客群数据"
+      ],
+      "required_outputs": [
+        "代表企业清单与竞争力比较",
+        "经营与财务特征",
+        "授信客群评价"
+      ],
+      "children": [
+        {
+          "section_id": "2.1",
+          "title": "国际代表企业",
+          "level": 2,
+          "required": false,
+          "objective": "梳理国际头部和细分龙头企业，并比较其经营、财务、战略和核心竞争力。",
+          "questions": [
+            "国际代表企业的产量、全球占比、排名和竞争优势是什么？"
+          ],
+          "evidence_requirements": [
+            "企业市场份额、经营指标、财务指标、技术专利和战略披露"
+          ],
+          "required_outputs": [
+            "国际代表企业概况",
+            "国际代表企业竞争力分析"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "2.2",
+          "title": "我国代表企业",
+          "level": 2,
+          "required": false,
+          "objective": "分析我国头部、细分龙头和专精特新企业的市场、经营和财务特征。",
+          "questions": [
+            "我国代表企业的市场地位、经营模式和差异化优势是什么？",
+            "近三年资产结构、偿债能力和盈利能力有何共性和分化？"
+          ],
+          "evidence_requirements": [
+            "企业产量、份额、排名、经营数据和近三年财务数据"
+          ],
+          "required_outputs": [
+            "我国代表企业概况",
+            "经营特征分析",
+            "财务特征分析"
+          ],
+          "children": [
+            {
+              "section_id": "2.2.1",
+              "title": "我国代表企业概况",
+              "level": 3,
+              "required": false,
+              "objective": "说明代表企业产量、市场占有率和排名。",
+              "questions": [
+                "哪些企业具有代表性，其行业地位如何？"
+              ],
+              "evidence_requirements": [
+                "产量、市场占有率和排名"
+              ],
+              "required_outputs": [
+                "代表企业概况表"
+              ],
+              "children": []
+            },
+            {
+              "section_id": "2.2.2",
+              "title": "我国代表企业经营特征分析",
+              "level": 3,
+              "required": false,
+              "objective": "比较市场定位、经营模式、业务板块、重要行业指标和投入保障能力。",
+              "questions": [
+                "企业在定位、模式、板块、原材料设备保障和经营管理方面有何差异？"
+              ],
+              "evidence_requirements": [
+                "业务构成、经营指标、原材料与设备来源及管理信息"
+              ],
+              "required_outputs": [
+                "经营特征对比"
+              ],
+              "children": []
+            },
+            {
+              "section_id": "2.2.3",
+              "title": "我国代表企业财务特征分析",
+              "level": 3,
+              "required": false,
+              "objective": "按企业梯队分析近三年资产规模与结构、偿债能力和盈利能力。",
+              "questions": [
+                "资产规模和结构与产量、营收如何匹配？",
+                "长短期偿债能力、融资结构和盈利能力如何分化？"
+              ],
+              "evidence_requirements": [
+                "近三年资产负债表、利润表、现金流量表和关键比率"
+              ],
+              "required_outputs": [
+                "资产规模及结构分析",
+                "偿债能力分析",
+                "盈利能力分析"
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "section_id": "2.3",
+          "title": "我行授信客群情况",
+          "level": 2,
+          "required": false,
+          "objective": "评价我行授信客户的盈利、资本、营运和偿债能力并形成拓客参考。",
+          "questions": [
+            "授信客户在营业收入增长率、毛利率、净利率、杠杆、流动性、ROA和ROE方面表现如何？"
+          ],
+          "evidence_requirements": [
+            "我行授信客户名单、授信信息和可用财务指标"
+          ],
+          "required_outputs": [
+            "授信客群核心指标对比",
+            "拓客参考判断"
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "section_id": "3",
+      "title": "行业风险提示",
+      "level": 1,
+      "required": true,
+      "objective": "识别政策合规、市场、财务和其他风险，明确触发条件、传导机制和影响范围。",
+      "questions": [
+        "哪些风险会改变行业判断或企业偿债能力？",
+        "风险的触发指标、影响对象和缓释条件是什么？"
+      ],
+      "evidence_requirements": [
+        "政策限制、历史波动、经营财务指标和反方证据"
+      ],
+      "required_outputs": [
+        "风险清单",
+        "触发条件与影响",
+        "监测指标和缓释建议"
+      ],
+      "children": [
+        {
+          "section_id": "3.1",
+          "title": "政策及合规风险",
+          "level": 2,
+          "required": true,
+          "objective": "分析监管政策、投资管理体制、行政许可和主体资质带来的合规风险。",
+          "questions": [
+            "行业主体或项目面临哪些许可、资质和限制性政策要求？"
+          ],
+          "evidence_requirements": [
+            "监管政策、审批核准备案要求、许可批件和主体资质"
+          ],
+          "required_outputs": [
+            "政策及合规风险"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "3.2",
+          "title": "市场风险",
+          "level": 2,
+          "required": true,
+          "objective": "识别原材料、设备、需求和产品价格变化带来的市场风险。",
+          "questions": [
+            "供需、成本、设备和价格波动如何影响行业企业？"
+          ],
+          "evidence_requirements": [
+            "原材料、设备、需求和价格的历史波动与情景证据"
+          ],
+          "required_outputs": [
+            "市场风险及触发指标"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "3.3",
+          "title": "财务风险",
+          "level": 2,
+          "required": true,
+          "objective": "结合经营模式、资产负债结构、产销、周转和现金流识别财务风险。",
+          "questions": [
+            "杠杆、周转、账期、库存和现金流的哪些变化会削弱偿债能力？"
+          ],
+          "evidence_requirements": [
+            "资产负债、产销率、应收应付、库存周转和现金流数据"
+          ],
+          "required_outputs": [
+            "财务风险及监测指标"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "3.4",
+          "title": "其他风险",
+          "level": 2,
+          "required": true,
+          "objective": "识别完工、技术、国别和贸易壁垒等其他重大风险。",
+          "questions": [
+            "除政策、市场和财务风险外还有哪些重大风险？"
+          ],
+          "evidence_requirements": [
+            "项目、技术、国别和贸易相关证据"
+          ],
+          "required_outputs": [
+            "其他风险及影响范围"
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "section_id": "4",
+      "title": "业务策略指引",
+      "level": 1,
+      "required": true,
+      "objective": "把行业判断转化为总体、区域、客户和产品经营策略。",
+      "questions": [
+        "银行应重点经营哪些区域、赛道、产业链环节和客户？",
+        "不同客群应匹配哪些产品、服务和风险边界？"
+      ],
+      "evidence_requirements": [
+        "行业竞争、趋势、产业链、区域、客户需求和风险证据"
+      ],
+      "required_outputs": [
+        "总体策略",
+        "区域策略",
+        "客户策略及合意客户清单",
+        "产品策略"
+      ],
+      "children": [
+        {
+          "section_id": "4.1",
+          "title": "总体策略",
+          "level": 2,
+          "required": true,
+          "objective": "沿产业链识别目标客群、需求和营销切入点并形成总体营销策略。",
+          "questions": [
+            "哪些细分行业、赛道和产业链客群值得重点关注，营销切入点是什么？"
+          ],
+          "evidence_requirements": [
+            "行业趋势、竞争、产业链、客群需求和产品适配证据"
+          ],
+          "required_outputs": [
+            "总体营销策略"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "4.2",
+          "title": "区域策略",
+          "level": 2,
+          "required": true,
+          "objective": "结合区域经济、产业结构、政策导向和细分领域分布形成区域布局。",
+          "questions": [
+            "重点拓展区域及差异化区域经营策略是什么？"
+          ],
+          "evidence_requirements": [
+            "区域产业分布、经济水平、政策和目标企业证据"
+          ],
+          "required_outputs": [
+            "重点区域清单",
+            "差异化区域策略"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "4.3",
+          "title": "客户策略",
+          "level": 2,
+          "required": true,
+          "objective": "按细分领域和产业链环节形成差异化客群策略与合意客户清单。",
+          "questions": [
+            "不同客群的经营策略、筛选标准和目标客户是什么？"
+          ],
+          "evidence_requirements": [
+            "行业榜单、产业园区、企业所属行业、所在地、排名和证据来源"
+          ],
+          "required_outputs": [
+            "客群经营策略",
+            "XX行业合意客户清单（集团）"
+          ],
+          "children": []
+        },
+        {
+          "section_id": "4.4",
+          "title": "产品策略",
+          "level": 2,
+          "required": true,
+          "objective": "围绕产业链、赛道和可选碳金融场景匹配银行产品与服务。",
+          "questions": [
+            "链主和上下游企业可匹配哪些产品服务？",
+            "不同赛道和碳金融场景适合哪些产品模式？"
+          ],
+          "evidence_requirements": [
+            "企业经营模式、融资结算需求、产业链关系和产品适用条件"
+          ],
+          "required_outputs": [
+            "产业链产品策略",
+            "赛道产品策略",
+            "碳金融产品策略（可选）"
+          ],
+          "children": []
+        }
+      ]
+    }
+  ],
+  "narrative_flow": [
+    "先界定行业和政策边界",
+    "再建立发展、供需、技术、成本和产业链事实",
+    "继而比较企业竞争力并识别行业风险",
+    "最后把研究判断转化为信贷和业务策略"
+  ],
+  "quality_gates": {
+    "toc_required": true,
+    "minimum_chapters": 4,
+    "minimum_second_level_sections": 19,
+    "minimum_third_level_sections": 6,
+    "chart_contract": "industry-report-chart/v1",
+    "minimum_quantitative_exhibits": 4,
+    "minimum_tables": 3,
+    "required_final_sections": [
+      "行业风险提示",
+      "业务策略指引",
+      "数据来源与口径"
+    ]
+  }
+}

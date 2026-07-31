@@ -1,3 +1,4 @@
+import copy
 import json
 import re
 import statistics
@@ -496,14 +497,14 @@ class DistillationService:
         )
         return library, call_record
 
-    def synthesize_report_blueprints(
+    def _synthesize_legacy_report_blueprints(
         self,
         report_profiles: Iterable[Dict[str, Any]],
         method_library: Dict[str, Any],
         report_statistics: Iterable[Dict[str, Any]] = (),
         per_report_methods: Iterable[Dict[str, Any]] = (),
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-        """把单篇报告的主题/目录差异编译成运行时可执行的报告蓝图。"""
+        """旧多主题产物兼容入口；当前 pipeline 不再调用。"""
         profiles = list(report_profiles)
         statistics_payload = list(report_statistics)
         report_methods_payload = list(per_report_methods)
@@ -619,6 +620,133 @@ class DistillationService:
         )
         return blueprints, call_record
 
+    def synthesize_standard_report_blueprint(
+        self,
+        standard_framework: Dict[str, Any],
+        method_library: Dict[str, Any],
+        report_profiles: Iterable[Dict[str, Any]] = (),
+        report_statistics: Iterable[Dict[str, Any]] = (),
+        per_report_methods: Iterable[Dict[str, Any]] = (),
+    ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """按原蓝图信息密度生成唯一、不可改写目录的标准蓝图。"""
+        profiles_payload = list(report_profiles)
+        statistics_payload = list(report_statistics)
+        report_methods_payload = list(per_report_methods)
+        report_method_signals = _whole_document_theme_signals(
+            report_methods_payload
+        )
+        request_payload = {
+            "standard_framework": standard_framework,
+            "method_library": method_library,
+            "profiles": profiles_payload,
+            "report_statistics": statistics_payload,
+            "per_report_methods": report_methods_payload,
+            "report_method_signals": report_method_signals,
+        }
+        payload_hash = sha256_bytes(
+            json.dumps(
+                request_payload, ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")
+        )
+        cache_key = "standard-report-blueprint:v1:" + payload_hash
+        cache_path = self._stage_cache_path(
+            "cross-report", "standard-report-blueprint.json"
+        )
+        cached_blueprint = self._load_stage_cache(cache_path, cache_key)
+        if cached_blueprint is not None:
+            blueprint = cached_blueprint["value"]
+            _validate_standard_report_blueprint_semantics(
+                blueprint,
+                standard_framework,
+                method_library,
+                self.capability_ids,
+                report_methods_payload,
+            )
+            validate_file(
+                blueprint,
+                self.schemas_dir / "standard-report-blueprint.schema.json",
+            )
+            return blueprint, cached_blueprint["call_record"]
+
+        request = LLMRequest(
+            operation="map_methods_to_standard_blueprint",
+            messages=[
+                {
+                    "role": "system",
+                    "content": prompts.STANDARD_REPORT_BLUEPRINT_SYSTEM,
+                },
+                {
+                    "role": "user",
+                    "content": prompts.standard_report_blueprint_user(
+                        json.dumps(
+                            standard_framework,
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ),
+                        json.dumps(
+                            method_library,
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ),
+                        json.dumps(
+                            profiles_payload,
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ),
+                        json.dumps(
+                            report_method_signals,
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ),
+                        json.dumps(
+                            statistics_payload,
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ),
+                    ),
+                },
+            ],
+            response_schema=self._schema(
+                "section-method-mapping.schema.json"
+            ),
+            context=request_payload,
+            idempotency_key=cache_key,
+        )
+        response = self.llm.generate_structured(request)
+        mapping = _require_parsed(response)
+        _validate_section_method_mapping(
+            mapping,
+            standard_framework,
+            method_library,
+            report_methods_payload,
+        )
+        blueprint = _build_standard_report_blueprint(
+            standard_framework,
+            method_library,
+            mapping,
+            statistics_payload,
+        )
+        _validate_standard_report_blueprint_semantics(
+            blueprint,
+            standard_framework,
+            method_library,
+            self.capability_ids,
+            report_methods_payload,
+        )
+        validate_file(
+            blueprint,
+            self.schemas_dir / "standard-report-blueprint.schema.json",
+        )
+        call_record = _call_record(request.operation, response)
+        call_record["mapped_section_count"] = len(mapping["mappings"])
+        call_record["mapped_dimension_count"] = blueprint[
+            "coverage_summary"
+        ]["mapped_dimension_count"]
+        self._save_stage_cache(
+            cache_path, cache_key, blueprint, call_record
+        )
+        return blueprint, call_record
+
     def _migrate_current_cross_report_output(
         self,
         filename: str,
@@ -633,7 +761,11 @@ class DistillationService:
         per_report_dir = self.stage_cache_dir.parent / "per-report"
         if not output_path.is_file():
             return None
-        report_paths = list(per_report_dir.glob("*.json"))
+        report_paths = [
+            path
+            for path in per_report_dir.glob("*.json")
+            if not path.name.startswith("._")
+        ]
         if not report_paths:
             return None
         if output_path.stat().st_mtime < max(
@@ -2203,3 +2335,440 @@ def _deduplicate_cards(cards: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         )
         unique[key] = preferred
     return [unique[key] for key in sorted(unique)]
+
+
+def _iter_framework_sections(
+    sections: Sequence[Dict[str, Any]],
+) -> Iterable[Dict[str, Any]]:
+    for section in sections:
+        yield section
+        yield from _iter_framework_sections(
+            section.get("children") or []
+        )
+
+
+def _method_evidence_index(
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> Dict[str, Dict[str, set[str]]]:
+    index: Dict[str, Dict[str, set[str]]] = {}
+    for report in per_report_methods:
+        document_id = str(report.get("document_id") or "")
+        methods: Dict[str, set[str]] = {}
+        for card in report.get("cards") or []:
+            method_id = str(card.get("method_id") or "")
+            if method_id:
+                methods[method_id] = {
+                    str(value) for value in card.get("evidence_ids") or []
+                }
+        if document_id:
+            index[document_id] = methods
+    return index
+
+
+def _validate_section_method_mapping(
+    mapping: Dict[str, Any],
+    standard_framework: Dict[str, Any],
+    method_library: Dict[str, Any],
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> None:
+    framework_id = str(standard_framework.get("framework_id") or "")
+    if mapping.get("framework_id") != framework_id:
+        raise SchemaValidationError(
+            "Section mapping framework_id does not match standard framework"
+        )
+    expected_section_ids = [
+        str(item.get("section_id") or "")
+        for item in _iter_framework_sections(
+            standard_framework.get("outline") or []
+        )
+    ]
+    mapped_section_ids = [
+        str(item.get("section_id") or "")
+        for item in mapping.get("mappings") or []
+    ]
+    if len(mapped_section_ids) != len(set(mapped_section_ids)):
+        raise SchemaValidationError(
+            "Section mapping contains duplicate section_id values"
+        )
+    if set(mapped_section_ids) != set(expected_section_ids):
+        missing = sorted(set(expected_section_ids) - set(mapped_section_ids))
+        unknown = sorted(set(mapped_section_ids) - set(expected_section_ids))
+        raise SchemaValidationError(
+            "Section mapping must cover the fixed framework exactly; "
+            f"missing={missing}, unknown={unknown}"
+        )
+
+    known_dimension_ids = {
+        str(item.get("dimension_id") or "")
+        for item in method_library.get("dimensions") or []
+        if item.get("dimension_id")
+    }
+    method_index = _method_evidence_index(per_report_methods)
+    used_dimension_ids: set[str] = set()
+    for item in mapping.get("mappings") or []:
+        dimension_ids = {
+            str(value) for value in item.get("dimension_ids") or []
+        }
+        unknown_dimensions = dimension_ids - known_dimension_ids
+        if unknown_dimensions:
+            raise SchemaValidationError(
+                "Section mapping references unknown dimension_id values: "
+                f"{sorted(unknown_dimensions)}"
+            )
+        status = str(item.get("coverage_status") or "")
+        if status == "gap" and dimension_ids:
+            raise SchemaValidationError(
+                f"Gap section {item.get('section_id')} cannot map dimensions"
+            )
+        if status == "covered" and not dimension_ids:
+            raise SchemaValidationError(
+                f"Covered section {item.get('section_id')} needs dimensions"
+            )
+        if (
+            status != "gap"
+            and method_index
+            and not item.get("source_anchors")
+        ):
+            raise SchemaValidationError(
+                "Covered or partial section needs at least one method-card "
+                f"source anchor: {item.get('section_id')}"
+            )
+        for anchor in item.get("source_anchors") or []:
+            document_id = str(anchor.get("document_id") or "")
+            if document_id not in method_index:
+                raise SchemaValidationError(
+                    f"Unknown source anchor document_id: {document_id}"
+                )
+            known_method_ids = set(method_index[document_id])
+            anchor_method_ids = {
+                str(value) for value in anchor.get("method_ids") or []
+            }
+            if anchor_method_ids - known_method_ids:
+                raise SchemaValidationError(
+                    "Source anchor references unknown method_ids for "
+                    f"{document_id}: "
+                    f"{sorted(anchor_method_ids - known_method_ids)}"
+                )
+            allowed_evidence_ids = {
+                evidence_id
+                for method_id in anchor_method_ids
+                for evidence_id in method_index[document_id].get(
+                    method_id, set()
+                )
+            }
+            anchor_evidence_ids = {
+                str(value) for value in anchor.get("evidence_ids") or []
+            }
+            if anchor_evidence_ids - allowed_evidence_ids:
+                raise SchemaValidationError(
+                    "Source anchor references evidence outside its methods: "
+                    f"{sorted(anchor_evidence_ids - allowed_evidence_ids)}"
+                )
+        used_dimension_ids.update(dimension_ids)
+
+    expected_unmapped = known_dimension_ids - used_dimension_ids
+    actual_unmapped = {
+        str(value) for value in mapping.get("unmapped_dimension_ids") or []
+    }
+    if actual_unmapped != expected_unmapped:
+        raise SchemaValidationError(
+            "unmapped_dimension_ids must equal known dimensions not used by "
+            f"any section; expected={sorted(expected_unmapped)}, "
+            f"actual={sorted(actual_unmapped)}"
+        )
+
+
+def _standard_blueprint_quality_gates(
+    standard_framework: Dict[str, Any],
+    report_statistics: Sequence[Dict[str, Any]],
+) -> Dict[str, Any]:
+    gates = copy.deepcopy(standard_framework["quality_gates"])
+    characters = sorted(
+        max(0, int(item.get("text_chars") or 0))
+        for item in report_statistics
+    ) or [20000]
+    pages = sorted(
+        max(1, int(item.get("page_count") or 1))
+        for item in report_statistics
+    ) or [30]
+
+    def median(values: Sequence[int]) -> int:
+        return int(round(statistics.median(values)))
+
+    median_chars = median(characters)
+    target_min = max(12000, int(round(median_chars * 0.75)))
+    target_max = max(target_min + 3000, int(round(median_chars * 1.10)))
+    body_visuals = [
+        max(0, int(item.get("body_visual_exhibit_count") or 0))
+        for item in report_statistics
+    ] or [8]
+    table_exhibits = [
+        max(0, int(item.get("table_exhibit_count") or 0))
+        for item in report_statistics
+    ] or [3]
+    toc_entries = [
+        max(0, int(item.get("toc_entry_count") or 0))
+        for item in report_statistics
+    ] or [20]
+    toc_depths = [
+        max(0, int(item.get("toc_depth") or 0))
+        for item in report_statistics
+    ] or [3]
+    gates.update(
+        {
+            "reference_length_stats": {
+                "source_count": max(1, len(report_statistics)),
+                "min_chars": min(characters),
+                "median_chars": median_chars,
+                "max_chars": max(characters),
+                "min_pages": min(pages),
+                "median_pages": median(pages),
+                "max_pages": max(pages),
+            },
+            "reference_maturity_stats": {
+                "median_toc_entries": median(toc_entries),
+                "maximum_toc_depth": max(toc_depths),
+                "median_body_visual_exhibits": median(body_visuals),
+                "median_table_exhibits": median(table_exhibits),
+            },
+            "target_length_chars": (
+                f"{target_min}—{target_max}字（中文有效正文）"
+            ),
+            "target_length_min_chars": target_min,
+            "target_length_max_chars": target_max,
+            "target_length_basis": (
+                "依据全部来源研报正文字符数中位数，并结合标准行内报告"
+                "四个一级章节的完整交付要求折算"
+            ),
+            "minimum_charts": max(
+                3, min(12, int(round(median(body_visuals) * 0.35)))
+            ),
+            "minimum_source_items": max(5, len(report_statistics)),
+        }
+    )
+    return gates
+
+
+def _build_standard_report_blueprint(
+    standard_framework: Dict[str, Any],
+    method_library: Dict[str, Any],
+    mapping: Dict[str, Any],
+    report_statistics: Sequence[Dict[str, Any]],
+) -> Dict[str, Any]:
+    mappings_by_id = {
+        str(item["section_id"]): item for item in mapping["mappings"]
+    }
+
+    def build_section(source: Dict[str, Any]) -> Dict[str, Any]:
+        section_id = str(source["section_id"])
+        assigned = mappings_by_id[section_id]
+        return {
+            "section_id": section_id,
+            "title": str(source["title"]),
+            "level": int(source["level"]),
+            "required": bool(source["required"]),
+            "objective": str(source["objective"]),
+            "questions": list(source["questions"]),
+            "evidence_requirements": list(
+                source["evidence_requirements"]
+            ),
+            "required_outputs": list(source["required_outputs"]),
+            "method_dimension_ids": list(assigned["dimension_ids"]),
+            "mapping_reason": str(assigned["mapping_reason"]),
+            "coverage_status": str(assigned["coverage_status"]),
+            "gap_description": str(assigned["gap_description"]),
+            "analysis_methods": list(assigned["analysis_methods"]),
+            "writing_requirements": list(
+                assigned["writing_requirements"]
+            ),
+            "source_anchors": copy.deepcopy(
+                assigned["source_anchors"]
+            ),
+            "visual_requirements": copy.deepcopy(
+                assigned["visual_requirements"]
+            ),
+            "children": [
+                build_section(child)
+                for child in source.get("children") or []
+            ],
+        }
+
+    outline = [
+        build_section(section)
+        for section in standard_framework.get("outline") or []
+    ]
+    all_sections = list(_iter_framework_sections(outline))
+    mapped_dimensions = {
+        dimension_id
+        for section in all_sections
+        for dimension_id in section.get("method_dimension_ids") or []
+    }
+    capability_requirements = list(
+        method_library.get("capability_requirements") or []
+    )
+    return {
+        "schema_version": "1.0",
+        "blueprint_id": str(standard_framework["framework_id"]),
+        "name": str(standard_framework["name"]),
+        "default_title": str(standard_framework["default_title"]),
+        "description": str(standard_framework["description"]),
+        "source_framework": str(standard_framework["source_document"]),
+        "source_document_ids": list(
+            method_library["source_document_ids"]
+        ),
+        "target_readers": list(standard_framework["target_readers"]),
+        "required_capabilities": [
+            str(item["capability_id"])
+            for item in capability_requirements
+            if item.get("required")
+        ],
+        "optional_capabilities": [
+            str(item["capability_id"])
+            for item in capability_requirements
+            if not item.get("required")
+        ],
+        "outline": outline,
+        "narrative_flow": list(standard_framework["narrative_flow"]),
+        "quality_gates": _standard_blueprint_quality_gates(
+            standard_framework, report_statistics
+        ),
+        "coverage_summary": {
+            "section_count": len(all_sections),
+            "covered_count": sum(
+                item["coverage_status"] == "covered"
+                for item in all_sections
+            ),
+            "partial_count": sum(
+                item["coverage_status"] == "partial"
+                for item in all_sections
+            ),
+            "gap_count": sum(
+                item["coverage_status"] == "gap"
+                for item in all_sections
+            ),
+            "mapped_dimension_count": len(mapped_dimensions),
+        },
+        "unmapped_dimension_ids": list(mapping["unmapped_dimension_ids"]),
+    }
+
+
+def _validate_standard_report_blueprint_semantics(
+    blueprint: Dict[str, Any],
+    standard_framework: Dict[str, Any],
+    method_library: Dict[str, Any],
+    allowed_capability_ids: Sequence[str],
+    per_report_methods: Sequence[Dict[str, Any]],
+) -> None:
+    if blueprint.get("blueprint_id") != standard_framework.get(
+        "framework_id"
+    ):
+        raise SchemaValidationError(
+            "Standard blueprint ID must equal the fixed framework ID"
+        )
+    fixed_fields = (
+        "name",
+        "default_title",
+        "description",
+        "target_readers",
+        "narrative_flow",
+    )
+    for field in fixed_fields:
+        if blueprint.get(field) != standard_framework.get(field):
+            raise SchemaValidationError(
+                f"Standard blueprint changed fixed framework field: {field}"
+            )
+    for field, expected in standard_framework["quality_gates"].items():
+        if blueprint.get("quality_gates", {}).get(field) != expected:
+            raise SchemaValidationError(
+                f"Standard blueprint changed fixed quality gate: {field}"
+            )
+    if blueprint.get("source_framework") != standard_framework.get(
+        "source_document"
+    ):
+        raise SchemaValidationError(
+            "Standard blueprint changed source framework"
+        )
+    if set(blueprint.get("source_document_ids") or []) != set(
+        method_library.get("source_document_ids") or []
+    ):
+        raise SchemaValidationError(
+            "Standard blueprint source documents must equal method library "
+            "source documents"
+        )
+
+    expected_sections = list(
+        _iter_framework_sections(standard_framework.get("outline") or [])
+    )
+    actual_sections = list(
+        _iter_framework_sections(blueprint.get("outline") or [])
+    )
+    if len(expected_sections) != len(actual_sections):
+        raise SchemaValidationError(
+            "Standard blueprint changed the fixed outline length"
+        )
+    immutable_section_fields = (
+        "section_id",
+        "title",
+        "level",
+        "required",
+        "objective",
+        "questions",
+        "evidence_requirements",
+        "required_outputs",
+    )
+    for expected, actual in zip(expected_sections, actual_sections):
+        for field in immutable_section_fields:
+            if actual.get(field) != expected.get(field):
+                raise SchemaValidationError(
+                    "Standard blueprint changed fixed section "
+                    f"{expected.get('section_id')} field {field}"
+                )
+
+    mapping = {
+        "framework_id": blueprint["blueprint_id"],
+        "mappings": [
+            {
+                "section_id": item["section_id"],
+                "dimension_ids": item["method_dimension_ids"],
+                "coverage_status": item["coverage_status"],
+                "mapping_reason": item["mapping_reason"],
+                "gap_description": item["gap_description"],
+                "analysis_methods": item["analysis_methods"],
+                "writing_requirements": item["writing_requirements"],
+                "source_anchors": item["source_anchors"],
+                "visual_requirements": item["visual_requirements"],
+            }
+            for item in actual_sections
+        ],
+        "unmapped_dimension_ids": blueprint["unmapped_dimension_ids"],
+    }
+    _validate_section_method_mapping(
+        mapping,
+        standard_framework,
+        method_library,
+        per_report_methods,
+    )
+
+    allowed = set(allowed_capability_ids)
+    requested = set(blueprint.get("required_capabilities") or []) | set(
+        blueprint.get("optional_capabilities") or []
+    )
+    if requested - allowed:
+        raise SchemaValidationError(
+            "Standard blueprint requests unsupported capabilities: "
+            f"{sorted(requested - allowed)}"
+        )
+    summary = blueprint.get("coverage_summary") or {}
+    if int(summary.get("section_count") or 0) != len(actual_sections):
+        raise SchemaValidationError(
+            "Standard blueprint coverage_summary.section_count is invalid"
+        )
+    if (
+        int(summary.get("covered_count") or 0)
+        + int(summary.get("partial_count") or 0)
+        + int(summary.get("gap_count") or 0)
+        != len(actual_sections)
+    ):
+        raise SchemaValidationError(
+            "Standard blueprint coverage counts do not add up"
+        )

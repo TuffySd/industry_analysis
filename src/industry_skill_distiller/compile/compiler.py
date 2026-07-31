@@ -33,16 +33,10 @@ REFERENCE_CATALOG = [
         "load_when": "构建问题树、选择分析维度及指标时",
     },
     {
-        "reference_id": "report-skeletons",
-        "filename": "report-skeletons.md",
-        "title": "报告骨架",
-        "load_when": "选择报告类型、章节结构和章节依赖关系时",
-    },
-    {
-        "reference_id": "report-blueprints",
-        "filename": "report-blueprints.md",
-        "title": "主题化报告蓝图",
-        "load_when": "识别报告主题、向用户澄清方向并建立章节级交付契约时",
+        "reference_id": "report-blueprint",
+        "filename": "report-blueprint.md",
+        "title": "标准行业报告蓝图",
+        "load_when": "加载固定目录、章节方法映射和章节级交付契约时",
     },
     {
         "reference_id": "reasoning-patterns",
@@ -102,7 +96,7 @@ class SkillCompiler:
         target: Path,
         profile: str,
         source_documents: Iterable[Dict[str, str]] = (),
-        report_blueprints: Optional[Dict[str, Any]] = None,
+        report_blueprint: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         validate_file(
             method_library, self.schemas_dir / "method-library.schema.json"
@@ -128,11 +122,12 @@ class SkillCompiler:
             )
         if profile not in {"portable-package", "portable-single-file"}:
             raise SkillValidationError(f"Unsupported profile: {profile}")
-        blueprints = report_blueprints or _fallback_report_blueprints(
+        blueprint = report_blueprint or _fallback_standard_report_blueprint(
             method_library
         )
         validate_file(
-            blueprints, self.schemas_dir / "report-blueprints.schema.json"
+            blueprint,
+            self.schemas_dir / "standard-report-blueprint.schema.json",
         )
         target.parent.mkdir(parents=True, exist_ok=True)
         candidate = target.parent / f".{target.name}.candidate-{uuid.uuid4().hex}"
@@ -140,7 +135,7 @@ class SkillCompiler:
         candidate.mkdir(parents=False, exist_ok=False)
         try:
             references = self._build_references(
-                method_library, source_documents, blueprints
+                method_library, source_documents, blueprint
             )
             skill_text = self._build_skill(method_library, references, profile)
             atomic_write_text(candidate / "SKILL.md", skill_text)
@@ -156,8 +151,8 @@ class SkillCompiler:
                     },
                 )
                 atomic_write_json(
-                    candidate / "references" / "report-blueprints.json",
-                    blueprints,
+                    candidate / "references" / "report-blueprint.json",
+                    blueprint,
                 )
                 atomic_write_text(
                     candidate / "references" / "report-chart.schema.json",
@@ -187,9 +182,7 @@ class SkillCompiler:
                     for item in method_library["capability_requirements"]
                     if item["required"]
                 ],
-                "report_theme_ids": [
-                    theme["theme_id"] for theme in blueprints["themes"]
-                ],
+                "report_blueprint_id": blueprint["blueprint_id"],
                 "validation": {
                     "portable_contract": str(validation["status"]),
                     "secret_scan": str(validation["secret_scan"]),
@@ -240,12 +233,10 @@ class SkillCompiler:
             "## 任务契约",
             "",
             "明确报告目的、读者、行业范围、地域、分析基准日、预测周期、"
-            "篇幅、输出语言和可用数据。若用户只要求生成存储行业报告但没有说明"
-            "研究方向，必须先依据 `report-blueprints` 展示主题选项并等待用户选择；"
-            "主题未确定前不得取数或撰写正文。主题统一按研究视角和核心决策任务"
-            "划分；用户已明确市场周期、技术需求、中国国产化、数据存储系统或全球"
-            "竞争等方向时，直接匹配唯一主题蓝图。AI、HBM、2030等具体技术、年份"
-            "或观点默认作为主题下的小节，不得自行提升为独立主题。",
+            "篇幅、输出语言和可用数据。所有行业研究报告统一使用 "
+            "`report-blueprint` 中的标准目录和章节级交付契约，不再选择主题蓝图。"
+            "行业、产品、地域、时间范围和重点问题作为标准章节内的研究参数，"
+            "不得改变、删减或重排固定目录。",
             "",
         ]
         if profile == "portable-package":
@@ -276,8 +267,8 @@ class SkillCompiler:
                 "",
                 "1. 理解任务：建立任务契约和信息截止时间。",
                 "2. 制定计划：按需读取 `scope-and-ontology`、"
-                "`report-blueprints`、`analysis-dimensions` 和 `source-policy`，"
-                "选择唯一主题蓝图、章节契约、分析维度和 MCP 语义能力。",
+                "`report-blueprint`、`analysis-dimensions` 和 `source-policy`，"
+                "加载唯一标准蓝图、章节—方法映射和 MCP 语义能力。",
                 "3. 获取资料：调用工具并建立证据账本。",
                 "4. 验证证据：检查来源、日期、单位、范围、修订和冲突。",
                 "5. 执行分析：按需读取 `reasoning-patterns`，应用选定的问题树和推理模式。",
@@ -285,7 +276,7 @@ class SkillCompiler:
                 "能支撑核心结论且类型匹配的项目，达到 minimum_charts 并覆盖多个核心章节；"
                 "使用 `report_chart.compose` 逐张编译为 `industry-report-chart/v1`；不得手写"
                 "任意 ECharts option 或 JavaScript。",
-                "7. 撰写报告：严格按所选主题蓝图的一至三级目录逐节完成，不得用通用三段式替代；"
+                "7. 撰写报告：严格按标准蓝图的一至三级目录逐节完成，不得用通用三段式替代；"
                 "每章按问题、证据、比较、机制、判断、限定条件和含义组织。",
                 "8. 审计结果：统计中文有效正文字符数并逐项检查蓝图中的 "
                 "required_outputs、quality_gates、证据覆盖率和跨章节一致性；"
@@ -333,8 +324,8 @@ class SkillCompiler:
                 "输出以下内容：",
                 "",
                 "1. 封面信息、完整一至三级目录和执行摘要；摘要只能使用正文已经论证的结论。",
-                "2. 严格覆盖所选主题蓝图规定的全部一级章节、二级节、三级小节和交付物。",
-                "3. 正文必须达到蓝图由同主题参考报告篇幅反推的目标字符区间；"
+                "2. 严格覆盖标准蓝图规定的全部必选章节、适用的可选章节和交付物。",
+                "3. 正文必须达到蓝图由来源报告篇幅反推的目标字符区间；"
                 "不得自行回退为 2500—4000 字或其他数千字摘要。",
                 "4. 至少达到蓝图规定的标准图表、定量展示、Markdown 表格和来源条目数量；"
                 "只原样使用 report_chart.compose 成功响应中的 data.markdown_block。",
@@ -364,7 +355,7 @@ class SkillCompiler:
             lines.extend(["", "## 内嵌分析参考资料", ""])
             for name in REFERENCE_ORDER:
                 content = references[name]
-                if name == "report-blueprints.md":
+                if name == "report-blueprint.md":
                     content = " ".join(content.splitlines())
                 lines.extend([f"### {name}", "", _without_title(content), ""])
         return "\n".join(lines).rstrip() + "\n"
@@ -373,14 +364,13 @@ class SkillCompiler:
     def _build_references(
         library: Dict[str, Any],
         source_documents: Iterable[Dict[str, str]] = (),
-        report_blueprints: Optional[Dict[str, Any]] = None,
+        report_blueprint: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, str]:
         return {
             "scope-and-ontology.md": _scope_reference(library),
             "analysis-dimensions.md": _dimensions_reference(library),
-            "report-skeletons.md": _skeletons_reference(library),
-            "report-blueprints.md": _report_blueprints_reference(
-                report_blueprints or _fallback_report_blueprints(library)
+            "report-blueprint.md": _standard_report_blueprint_reference(
+                report_blueprint or _fallback_standard_report_blueprint(library)
             ),
             "reasoning-patterns.md": _list_reference(
                 "推理模式", library["reasoning_patterns"]
@@ -499,7 +489,251 @@ def _skeletons_reference(library: Dict[str, Any]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _report_blueprints_reference(blueprints: Dict[str, Any]) -> str:
+def _standard_report_blueprint_reference(
+    blueprint: Dict[str, Any],
+) -> str:
+    coverage = blueprint.get("coverage_summary") or {}
+    lines = [
+        "# 标准行业报告蓝图",
+        "",
+        f"- 蓝图 ID：`{blueprint.get('blueprint_id', '')}`",
+        f"- 名称：{blueprint.get('name', '')}",
+        f"- 默认标题：{blueprint.get('default_title', '')}",
+        f"- 来源框架：{blueprint.get('source_framework', '')}",
+        f"- 说明：{blueprint.get('description', '')}",
+        "- 目标读者：" + "、".join(blueprint.get("target_readers", [])),
+        "- 方法覆盖："
+        f"{coverage.get('covered_count', 0)} 个完整、"
+        f"{coverage.get('partial_count', 0)} 个部分、"
+        f"{coverage.get('gap_count', 0)} 个缺口",
+        "",
+        "本蓝图是唯一生效的报告结构。行业和研究重点只能作为章节内参数，"
+        "不得改变目录层级、顺序和名称。",
+        "",
+        "## 章节级交付契约",
+        "",
+    ]
+
+    def render_section(section: Dict[str, Any]) -> None:
+        level = max(1, min(6, int(section.get("level") or 1) + 1))
+        required = "必选" if section.get("required") else "可选"
+        lines.extend(
+            [
+                f"{'#' * level} {section.get('section_id', '')} "
+                f"{section.get('title', '')}（{required}）",
+                "",
+                f"- 目标：{section.get('objective', '')}",
+                "- 必答问题：" + "；".join(section.get("questions", [])),
+                "- 证据要求："
+                + "；".join(section.get("evidence_requirements", [])),
+                "- 必交付结果："
+                + "；".join(section.get("required_outputs", [])),
+                "- 适用方法维度："
+                + "、".join(
+                    f"`{item}`"
+                    for item in section.get("method_dimension_ids", [])
+                ),
+                f"- 方法覆盖状态：{section.get('coverage_status', '')}",
+                f"- 映射依据：{section.get('mapping_reason', '')}",
+                "- 分析方法："
+                + "；".join(section.get("analysis_methods", [])),
+                "- 写作要求："
+                + "；".join(section.get("writing_requirements", [])),
+            ]
+        )
+        if section.get("gap_description"):
+            lines.append(f"- 方法缺口：{section['gap_description']}")
+        for visual in section.get("visual_requirements", []):
+            lines.append(
+                "- 候选可视化："
+                f"`{visual.get('chart_type', '')}`；"
+                f"目的={visual.get('analytical_purpose', '')}；"
+                f"数据={'、'.join(visual.get('data_requirements', []))}；"
+                f"来源={'、'.join(visual.get('source_requirements', []))}"
+            )
+        lines.append("")
+        for child in section.get("children", []):
+            render_section(child)
+
+    for chapter in blueprint.get("outline", []):
+        render_section(chapter)
+
+    gates = blueprint.get("quality_gates") or {}
+    reference = gates.get("reference_length_stats") or {}
+    lines.extend(
+        [
+            "## 质量门禁",
+            "",
+            "- 来源报告篇幅："
+            f"{reference.get('min_chars', 0)}—"
+            f"{reference.get('max_chars', 0)} 字，"
+            f"中位数 {reference.get('median_chars', 0)} 字",
+            f"- 目标篇幅：{gates.get('target_length_chars', '')}",
+            f"- 篇幅依据：{gates.get('target_length_basis', '')}",
+            f"- 一级章节不少于 {gates.get('minimum_chapters', 0)} 个",
+            "- 二级节不少于 "
+            f"{gates.get('minimum_second_level_sections', 0)} 个",
+            "- 三级小节不少于 "
+            f"{gates.get('minimum_third_level_sections', 0)} 个",
+            f"- 可渲染图表不少于 {gates.get('minimum_charts', 0)} 个",
+            f"- 图表协议：`{gates.get('chart_contract', '')}`",
+            "- 定量展示不少于 "
+            f"{gates.get('minimum_quantitative_exhibits', 0)} 项",
+            f"- Markdown 表格不少于 {gates.get('minimum_tables', 0)} 个",
+            f"- 来源条目不少于 {gates.get('minimum_source_items', 0)} 条",
+            "- 结尾必须包含："
+            + "、".join(gates.get("required_final_sections", [])),
+            "",
+        ]
+    )
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _fallback_standard_report_blueprint(
+    library: Dict[str, Any],
+) -> Dict[str, Any]:
+    dimension_ids = [
+        str(item.get("dimension_id") or "")
+        for item in library.get("dimensions", [])
+        if item.get("dimension_id")
+    ]
+    mapped = dimension_ids[:1]
+
+    def section(
+        section_id: str,
+        title: str,
+        level: int,
+        required: bool,
+        children: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        return {
+            "section_id": section_id,
+            "title": title,
+            "level": level,
+            "required": required,
+            "objective": f"完成{title}所需的事实、分析和判断闭环。",
+            "questions": [f"{title}需要回答哪些关键问题？"],
+            "evidence_requirements": ["至少一项带来源、时点和口径的证据"],
+            "required_outputs": [f"{title}的核心结论及成立条件"],
+            "method_dimension_ids": list(mapped),
+            "mapping_reason": (
+                "兼容调用方未显式传入蓝图时，使用方法库首个分析维度。"
+            ),
+            "coverage_status": "covered" if mapped else "gap",
+            "gap_description": "" if mapped else "方法库中没有可用分析维度。",
+            "analysis_methods": ["按问题、证据、比较、机制、判断和反证展开"],
+            "writing_requirements": ["先给证据和口径，再给判断及限定条件"],
+            "source_anchors": [],
+            "visual_requirements": [],
+            "children": children or [],
+        }
+
+    outline = [
+        section(
+            "1",
+            "行业总体情况",
+            1,
+            True,
+            [section("1.1", "行业定义与范围", 2, True)],
+        ),
+        section(
+            "2",
+            "代表企业竞争力分析",
+            1,
+            False,
+            [section("2.1", "代表企业概况与竞争力", 2, False)],
+        ),
+        section(
+            "3",
+            "行业风险提示",
+            1,
+            True,
+            [section("3.1", "主要风险与触发条件", 2, True)],
+        ),
+        section(
+            "4",
+            "业务策略指引",
+            1,
+            True,
+            [section("4.1", "总体策略", 2, True)],
+        ),
+    ]
+    all_sections = [
+        item
+        for chapter in outline
+        for item in [chapter, *chapter.get("children", [])]
+    ]
+    capabilities = list(library.get("capability_requirements", []))
+    return {
+        "schema_version": "1.0",
+        "blueprint_id": "standard-industry-report",
+        "name": "标准行业研究报告",
+        "default_title": "XX行业研究报告",
+        "description": "统一标准结构的行业研究报告蓝图。",
+        "source_framework": "内置兼容框架",
+        "source_document_ids": list(
+            library.get("source_document_ids") or ["unknown-source"]
+        ),
+        "target_readers": ["行业研究人员", "经营决策人员"],
+        "required_capabilities": [
+            str(item["capability_id"])
+            for item in capabilities
+            if item.get("required")
+        ],
+        "optional_capabilities": [
+            str(item["capability_id"])
+            for item in capabilities
+            if not item.get("required")
+        ],
+        "outline": outline,
+        "narrative_flow": ["行业事实", "企业比较", "风险识别", "策略转化"],
+        "quality_gates": {
+            "toc_required": True,
+            "minimum_chapters": 4,
+            "minimum_second_level_sections": 4,
+            "minimum_third_level_sections": 0,
+            "chart_contract": "industry-report-chart/v1",
+            "minimum_quantitative_exhibits": 3,
+            "minimum_tables": 2,
+            "required_final_sections": ["行业风险提示", "业务策略指引"],
+            "reference_length_stats": {
+                "source_count": max(
+                    1, len(library.get("source_document_ids") or [])
+                ),
+                "min_chars": 12000,
+                "median_chars": 18000,
+                "max_chars": 26000,
+                "min_pages": 20,
+                "median_pages": 30,
+                "max_pages": 45,
+            },
+            "reference_maturity_stats": {
+                "median_toc_entries": 16,
+                "maximum_toc_depth": 2,
+                "median_body_visual_exhibits": 8,
+                "median_table_exhibits": 2,
+            },
+            "target_length_chars": "15000—22000字（中文有效正文）",
+            "target_length_min_chars": 15000,
+            "target_length_max_chars": 22000,
+            "target_length_basis": "兼容模式采用标准深度报告保守篇幅。",
+            "minimum_charts": 3,
+            "minimum_source_items": 5,
+        },
+        "coverage_summary": {
+            "section_count": len(all_sections),
+            "covered_count": len(all_sections) if mapped else 0,
+            "partial_count": 0,
+            "gap_count": 0 if mapped else len(all_sections),
+            "mapped_dimension_count": len(mapped),
+        },
+        "unmapped_dimension_ids": [
+            item for item in dimension_ids if item not in mapped
+        ],
+    }
+
+
+def _legacy_report_blueprints_reference(blueprints: Dict[str, Any]) -> str:
     taxonomy = blueprints.get("theme_taxonomy") or {}
     lines = [
         "# 主题化报告蓝图",
@@ -643,7 +877,7 @@ def _report_blueprints_reference(blueprints: Dict[str, Any]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
+def _legacy_fallback_report_blueprints(library: Dict[str, Any]) -> Dict[str, Any]:
     """兼容旧调用方：从 skeletons 生成最低可用的主题蓝图。"""
     known_dimensions = [
         str(item.get("dimension_id") or "")

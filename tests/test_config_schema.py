@@ -22,6 +22,10 @@ class ConfigAndSchemaTests(unittest.TestCase):
             config.paths.mcp_bindings_file,
             PROJECT_ROOT / "config/mcp-bindings.mock.json",
         )
+        self.assertEqual(
+            config.paths.standard_report_framework_file,
+            PROJECT_ROOT / "config/standard-industry-report-framework.json",
+        )
         self.assertIsNone(config.deployment)
 
     def test_real_config_resolves_intelligentoffice_deployment(self):

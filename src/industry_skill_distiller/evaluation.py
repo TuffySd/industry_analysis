@@ -92,6 +92,11 @@ def evaluate_distillation_maturity(
         for item in theme.get("cross_report_support") or []
         if item.get("support_role") == "core"
     }
+    if blueprints.get("blueprint_id"):
+        core_document_ids = {
+            str(item)
+            for item in blueprints.get("source_document_ids") or []
+        }
     for document in documents:
         profile = profiles_by_id.get(document.document_id) or {}
         methods = methods_by_id.get(document.document_id) or {}
@@ -206,6 +211,79 @@ def evaluate_distillation_maturity(
                 "warnings": report_warnings,
             }
         )
+
+    if blueprints.get("blueprint_id"):
+        sections = list(
+            _iter_standard_blueprint_sections(
+                blueprints.get("outline") or []
+            )
+        )
+        required_gaps = [
+            str(item.get("section_id") or "")
+            for item in sections
+            if item.get("required")
+            and item.get("coverage_status") == "gap"
+        ]
+        mapped_dimension_ids = {
+            str(dimension_id)
+            for item in sections
+            for dimension_id in item.get("method_dimension_ids") or []
+        }
+        anchored_sections = sum(
+            bool(item.get("source_anchors")) for item in sections
+        )
+        if required_gaps:
+            errors.append(
+                "标准蓝图必选章节存在方法缺口："
+                + "、".join(required_gaps)
+            )
+        if available_method_ids and not mapped_dimension_ids:
+            errors.append("标准蓝图未映射任何跨报告分析维度")
+        reference_chars = sorted(len(item.text) for item in documents)
+        reference_pages = sorted(
+            max((int(span.page or 0) for span in item.spans), default=1)
+            for item in documents
+        )
+        return {
+            "contract": "distillation-maturity/v2",
+            "status": "passed" if not errors else "failed",
+            "reference_benchmark": {
+                "report_count": len(documents),
+                "min_chars": min(reference_chars) if reference_chars else 0,
+                "median_chars": (
+                    int(round(statistics.median(reference_chars)))
+                    if reference_chars
+                    else 0
+                ),
+                "max_chars": max(reference_chars) if reference_chars else 0,
+                "min_pages": min(reference_pages) if reference_pages else 0,
+                "median_pages": (
+                    int(round(statistics.median(reference_pages)))
+                    if reference_pages
+                    else 0
+                ),
+                "max_pages": max(reference_pages) if reference_pages else 0,
+            },
+            "report_audits": report_audits,
+            "blueprint_audits": [
+                {
+                    "blueprint_id": blueprints.get("blueprint_id"),
+                    "section_count": len(sections),
+                    "required_gap_section_ids": required_gaps,
+                    "mapped_dimension_count": len(mapped_dimension_ids),
+                    "anchored_section_count": anchored_sections,
+                    "errors": [
+                        item
+                        for item in errors
+                        if str(blueprints.get("blueprint_id") or "") in item
+                        or "标准蓝图" in item
+                    ],
+                }
+            ],
+            "theme_audits": [],
+            "errors": errors,
+            "warnings": warnings,
+        }
 
     theme_audits: list[dict[str, Any]] = []
     theme_boundaries: list[tuple[str, str, set[str]]] = []
@@ -411,3 +489,13 @@ def _source_anchor_signature(anchors: Sequence[Dict[str, Any]]) -> tuple:
 
 def _normalize_topic(value: Any) -> str:
     return re.sub(r"[^\u4e00-\u9fffA-Za-z0-9]", "", str(value or "")).lower()
+
+
+def _iter_standard_blueprint_sections(
+    sections: Sequence[Dict[str, Any]],
+):
+    for section in sections:
+        yield section
+        yield from _iter_standard_blueprint_sections(
+            section.get("children") or []
+        )

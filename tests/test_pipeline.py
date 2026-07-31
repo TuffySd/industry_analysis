@@ -73,44 +73,42 @@ class PipelineTests(unittest.TestCase):
                 ).is_file()
             )
             self.assertGreater(run["stages"]["distill"]["method_card_count"], 0)
-            self.assertGreaterEqual(
-                run["stages"]["distill"]["report_theme_count"], 2
+            self.assertEqual(
+                run["stages"]["distill"]["report_blueprint_count"], 1
             )
-            blueprints = json.loads(
+            blueprint = json.loads(
                 (
                     workspace
                     / "work"
                     / "cross-report"
-                    / "report-blueprints.json"
+                    / "standard-report-blueprint.json"
                 ).read_text(encoding="utf-8")
             )
-            for theme in blueprints["themes"]:
-                self.assertEqual(
-                    theme["abstraction_level"], "domain-and-decision-task"
-                )
-                self.assertEqual(
-                    set(theme["source_document_ids"]),
-                    {
-                        item["document_id"]
-                        for item in theme["cross_report_support"]
-                    },
-                )
-                gates = theme["quality_gates"]
-                self.assertGreaterEqual(gates["target_length_min_chars"], 12000)
-                self.assertGreater(
-                    gates["target_length_max_chars"],
-                    gates["target_length_min_chars"],
-                )
-                self.assertEqual(
-                    gates["reference_length_stats"]["source_count"],
-                    len(theme["source_document_ids"]),
-                )
             self.assertEqual(
-                blueprints["theme_taxonomy"]["abstraction_axis"],
-                "domain-and-decision-task",
+                blueprint["blueprint_id"], "standard-industry-report"
+            )
+            self.assertEqual(len(blueprint["outline"]), 4)
+            self.assertEqual(
+                [item["title"] for item in blueprint["outline"]],
+                [
+                    "行业总体情况",
+                    "代表企业竞争力分析",
+                    "行业风险提示",
+                    "业务策略指引",
+                ],
+            )
+            gates = blueprint["quality_gates"]
+            self.assertGreaterEqual(gates["target_length_min_chars"], 12000)
+            self.assertGreater(
+                gates["target_length_max_chars"],
+                gates["target_length_min_chars"],
+            )
+            self.assertEqual(
+                gates["reference_length_stats"]["source_count"],
+                len(blueprint["source_document_ids"]),
             )
             self.assertTrue(
-                (skill_root / "references/report-blueprints.json").is_file()
+                (skill_root / "references/report-blueprint.json").is_file()
             )
             self.assertGreater(
                 run["stages"]["distill"]["executed_llm_call_count"], 0
@@ -153,6 +151,53 @@ class PipelineTests(unittest.TestCase):
             reparsed[0].parser_contract = "legacy-parser-contract"
             self.assertNotEqual(
                 pipeline._distillation_cache_key(reparsed[0]), cache_key
+            )
+
+    def test_blueprint_can_be_rebuilt_from_cached_methods_without_reports(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            run_demo(workspace, PROJECT_ROOT)
+            for report in (workspace / "reports").glob("*"):
+                if report.is_file():
+                    report.unlink()
+
+            pipeline = DistillationPipeline.from_config_path(
+                workspace / "pipeline.demo.json"
+            )
+            # A directory copied from macOS may contain binary AppleDouble
+            # sidecars whose names still end in .json. They are not caches.
+            (workspace / "work" / "per-report" / "._doc-sidecar.json").write_bytes(
+                b"\x00\x05\x16\x07\x00\x02\x00\x00\xb0"
+            )
+            result = pipeline.rebuild_blueprint_from_cache()
+
+            self.assertEqual(result["status"], "passed")
+            self.assertEqual(
+                result["mode"], "rebuild-blueprint-from-cache"
+            )
+            self.assertEqual(
+                result["stages"]["load_cached_methods"][
+                    "report_bundle_count"
+                ],
+                1,
+            )
+            self.assertGreater(
+                result["stages"]["load_cached_methods"][
+                    "method_card_count"
+                ],
+                0,
+            )
+            self.assertEqual(
+                result["stages"]["blueprint"]["blueprint_id"],
+                "standard-industry-report",
+            )
+            self.assertTrue(
+                (
+                    workspace
+                    / "work"
+                    / "cross-report"
+                    / "standard-report-blueprint.json"
+                ).is_file()
             )
 
 

@@ -173,10 +173,14 @@ class DistillationPipeline:
                 / "method-library.json",
                 library,
             )
-            report_blueprints, blueprint_call = (
-                service.synthesize_report_blueprints(
-                    profiles,
+            standard_framework = load_json(
+                self.config.paths.standard_report_framework_file
+            )
+            report_blueprint, blueprint_call = (
+                service.synthesize_standard_report_blueprint(
+                    standard_framework,
                     library,
+                    profiles,
                     report_statistics,
                     cards,
                 )
@@ -185,14 +189,14 @@ class DistillationPipeline:
             atomic_write_json(
                 self.config.paths.work_dir
                 / "cross-report"
-                / "report-blueprints.json",
-                report_blueprints,
+                / "standard-report-blueprint.json",
+                report_blueprint,
             )
             maturity_evaluation = evaluate_distillation_maturity(
                 normalized,
                 profiles,
                 cards,
-                report_blueprints,
+                report_blueprint,
             )
             atomic_write_json(
                 self.config.paths.work_dir
@@ -211,7 +215,14 @@ class DistillationPipeline:
             run_manifest["stages"]["distill"] = {
                 "status": "passed",
                 "method_card_count": sum(len(item["cards"]) for item in cards),
-                "report_theme_count": len(report_blueprints["themes"]),
+                "report_blueprint_count": 1,
+                "report_blueprint_id": report_blueprint["blueprint_id"],
+                "mapped_section_count": report_blueprint[
+                    "coverage_summary"
+                ]["section_count"],
+                "method_gap_section_count": report_blueprint[
+                    "coverage_summary"
+                ]["gap_count"],
                 "llm_call_count": len(call_records),
                 "executed_llm_call_count": sum(
                     not bool(record.get("cache_hit"))
@@ -254,7 +265,236 @@ class DistillationPipeline:
                     }
                     for manifest in manifests
                 ],
-                report_blueprints=report_blueprints,
+                report_blueprint=report_blueprint,
+            )
+            run_manifest["stages"]["compile"] = {
+                "status": "passed",
+                "skill_manifest": skill_manifest,
+            }
+            if self.config.deployment is not None:
+                deployment = self.config.deployment
+                run_manifest["stages"]["deployment"] = SkillDeployer().deploy(
+                    source=self.config.paths.dist_dir,
+                    target=deployment.target_dir,
+                    host=deployment.host,
+                    adapter_file=deployment.adapter_file,
+                )
+            run_manifest["status"] = "passed"
+            run_manifest["completed_at"] = utc_now()
+            atomic_write_json(run_path, run_manifest)
+            return run_manifest
+        except Exception as exc:
+            run_manifest["status"] = "failed"
+            run_manifest["completed_at"] = utc_now()
+            run_manifest["error"] = {
+                "type": type(exc).__name__,
+                "message": str(exc),
+                "traceback_tail": traceback.format_exc().splitlines()[-8:],
+            }
+            atomic_write_json(run_path, run_manifest)
+            raise
+
+    def rebuild_blueprint_from_cache(
+        self, check_llm: bool = True
+    ) -> Dict[str, Any]:
+        """只使用既有画像、方法卡和方法库重建唯一标准蓝图。
+
+        该入口不扫描 reports/，也不会调用报告画像或方法卡抽取操作。
+        """
+        run_id = (
+            utc_now().replace(":", "").replace("+", "_")
+            + "-blueprint-"
+            + uuid.uuid4().hex[:8]
+        )
+        run_path = self.config.paths.runs_dir / f"{run_id}.json"
+        run_manifest: Dict[str, Any] = {
+            "run_id": run_id,
+            "started_at": utc_now(),
+            "status": "running",
+            "mode": "rebuild-blueprint-from-cache",
+            "config": str(self.config.source_path),
+            "stages": {},
+        }
+        try:
+            run_manifest["stages"]["preflight"] = run_preflight(
+                self.config, self.llm, check_llm=check_llm
+            )
+            bundle_paths = sorted(
+                path
+                for path in (
+                    self.config.paths.work_dir / "per-report"
+                ).glob("*.json")
+                # macOS creates AppleDouble sidecar files named ``._*.json``
+                # when folders are copied to another filesystem. They contain
+                # binary metadata rather than JSON and must not enter the
+                # cached report bundle set.
+                if not path.name.startswith("._")
+            )
+            if not bundle_paths:
+                raise DistillerError(
+                    "No cached per-report bundles found in work/per-report"
+                )
+
+            profiles: List[Dict[str, Any]] = []
+            cards: List[Dict[str, Any]] = []
+            report_statistics: List[Dict[str, Any]] = []
+            source_documents: List[Dict[str, str]] = []
+            for path in bundle_paths:
+                bundle = load_json(path)
+                profile = bundle.get("profile")
+                methods = bundle.get("methods")
+                if not isinstance(profile, dict) or not isinstance(
+                    methods, dict
+                ):
+                    raise DistillerError(
+                        f"Cached report bundle is incomplete: {path}"
+                    )
+                validate_file(
+                    profile,
+                    self.config.paths.schemas_dir
+                    / "report-profile.schema.json",
+                )
+                validate_file(
+                    methods,
+                    self.config.paths.schemas_dir
+                    / "method-cards.schema.json",
+                )
+                document_id = str(bundle.get("document_id") or "")
+                if (
+                    not document_id
+                    or profile.get("document_id") != document_id
+                    or methods.get("document_id") != document_id
+                ):
+                    raise DistillerError(
+                        f"Cached report IDs are inconsistent: {path}"
+                    )
+                statistics = dict(
+                    profile.get("document_statistics") or {}
+                )
+                statistics.update(
+                    {
+                        "document_id": document_id,
+                        "title": str(
+                            profile.get("primary_theme") or document_id
+                        ),
+                    }
+                )
+                profiles.append(profile)
+                cards.append(methods)
+                report_statistics.append(statistics)
+                source_documents.append(
+                    {
+                        "document_id": document_id,
+                        "title": str(
+                            profile.get("primary_theme") or document_id
+                        ),
+                    }
+                )
+
+            library_path = (
+                self.config.paths.work_dir
+                / "cross-report"
+                / "method-library.json"
+            )
+            if not library_path.is_file():
+                raise DistillerError(
+                    "Cached method library is missing: "
+                    f"{library_path}"
+                )
+            library = load_json(library_path)
+            validate_file(
+                library,
+                self.config.paths.schemas_dir
+                / "method-library.schema.json",
+            )
+            cached_document_ids = {
+                str(item["document_id"]) for item in source_documents
+            }
+            library_document_ids = {
+                str(item)
+                for item in library.get("source_document_ids") or []
+            }
+            if cached_document_ids != library_document_ids:
+                raise DistillerError(
+                    "Cached method library and per-report bundles cover "
+                    "different documents"
+                )
+            run_manifest["stages"]["load_cached_methods"] = {
+                "status": "passed",
+                "report_bundle_count": len(bundle_paths),
+                "method_card_count": sum(
+                    len(item.get("cards") or []) for item in cards
+                ),
+                "method_dimension_count": len(
+                    library.get("dimensions") or []
+                ),
+            }
+
+            service = DistillationService(
+                self.llm,
+                self.config.paths.schemas_dir,
+                self.config.pipeline.max_document_chars_per_call,
+                MCPContractRegistry(
+                    self.config.paths.mcp_contracts_file
+                ).capability_ids(),
+                self.config.paths.work_dir / "stage-cache",
+            )
+            standard_framework = load_json(
+                self.config.paths.standard_report_framework_file
+            )
+            report_blueprint, blueprint_call = (
+                service.synthesize_standard_report_blueprint(
+                    standard_framework,
+                    library,
+                    profiles,
+                    report_statistics,
+                    cards,
+                )
+            )
+            atomic_write_json(
+                self.config.paths.work_dir
+                / "cross-report"
+                / "standard-report-blueprint.json",
+                report_blueprint,
+            )
+            run_manifest["stages"]["blueprint"] = {
+                "status": "passed",
+                "blueprint_id": report_blueprint["blueprint_id"],
+                "section_count": report_blueprint[
+                    "coverage_summary"
+                ]["section_count"],
+                "covered_count": report_blueprint[
+                    "coverage_summary"
+                ]["covered_count"],
+                "partial_count": report_blueprint[
+                    "coverage_summary"
+                ]["partial_count"],
+                "gap_count": report_blueprint[
+                    "coverage_summary"
+                ]["gap_count"],
+                "llm_call": blueprint_call,
+            }
+
+            mcp_root = self.config.paths.mcp_contracts_file.parent.parent
+            mcp_evaluation = evaluate_mock_mcp_files(
+                self.config.paths.mcp_contracts_file,
+                mcp_root / "mock/fixtures/base.json",
+                mcp_root / "mock/scenarios/scenarios.json",
+            )
+            if mcp_evaluation["status"] != "passed":
+                raise DistillerError("Mock MCP end-to-end evaluation failed")
+            run_manifest["stages"]["mock_mcp"] = mcp_evaluation
+
+            skill_manifest = SkillCompiler(
+                self.config.skill,
+                self.config.paths.schemas_dir,
+                self.config.paths.mcp_contracts_file,
+            ).compile_and_publish(
+                library,
+                self.config.paths.dist_dir,
+                self.config.pipeline.profile,
+                source_documents=source_documents,
+                report_blueprint=report_blueprint,
             )
             run_manifest["stages"]["compile"] = {
                 "status": "passed",

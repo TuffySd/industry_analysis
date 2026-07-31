@@ -7,7 +7,7 @@ description: "使用蒸馏的分析方法和 MCP 工具生成证据可追溯的�
 
 ## 任务契约
 
-明确报告目的、读者、行业范围、地域、分析基准日、预测周期、篇幅、输出语言和可用数据。若用户只要求生成存储行业报告但没有说明研究方向，必须先依据 `report-blueprints` 展示主题选项并等待用户选择；主题未确定前不得取数或撰写正文。主题统一按研究视角和核心决策任务划分；用户已明确市场周期、技术需求、中国国产化、数据存储系统或全球竞争等方向时，直接匹配唯一主题蓝图。AI、HBM、2030等具体技术、年份或观点默认作为主题下的小节，不得自行提升为独立主题。
+明确报告目的、读者、行业范围、地域、分析基准日、预测周期、篇幅、输出语言和可用数据。所有行业研究报告统一使用宿主注入的 `standard-industry-report` 蓝图；不再选择多个主题蓝图。行业、产品、地域、时间范围和重点问题只能作为标准章节内的研究参数，不得新增、删除、改名或重排固定目录。
 
 ## 参考资料按需加载
 
@@ -17,8 +17,7 @@ description: "使用蒸馏的分析方法和 MCP 工具生成证据可追溯的�
 |---|---|---|
 | `scope-and-ontology` | [范围与术语口径](references/scope-and-ontology.md) | 定义研究对象、指标、产品边界与可比口径时 |
 | `analysis-dimensions` | [分析维度](references/analysis-dimensions.md) | 构建问题树、选择分析维度及指标时 |
-| `report-skeletons` | [报告骨架](references/report-skeletons.md) | 选择报告类型、章节结构和章节依赖关系时 |
-| `report-blueprints` | [主题化报告蓝图](references/report-blueprints.md) | 识别报告主题、向用户澄清方向并建立章节级交付契约时 |
+| `report-blueprints` | [旧蓝图产物（兼容）](references/report-blueprints.md) | 仅供重新编译前追溯；执行时以宿主注入的唯一标准蓝图为准 |
 | `reasoning-patterns` | [推理模式](references/reasoning-patterns.md) | 将证据转化为分析判断前 |
 | `source-policy` | [来源政策](references/source-policy.md) | 检索最新事实、选择来源和处理冲突证据前 |
 | `writing-guide` | [写作指南](references/writing-guide.md) | 组织章节、撰写正文和表达结论时 |
@@ -29,12 +28,12 @@ description: "使用蒸馏的分析方法和 MCP 工具生成证据可追溯的�
 ## 工作流程
 
 1. 理解任务：建立任务契约和信息截止时间。
-2. 制定计划：按需读取 `scope-and-ontology`、`report-blueprints`、`analysis-dimensions` 和 `source-policy`，选择唯一主题蓝图、章节契约、分析维度和 MCP 语义能力。
+2. 制定计划：加载宿主注入的唯一标准蓝图，并按需读取 `scope-and-ontology`、`analysis-dimensions` 和 `source-policy`，确定章节契约、适用分析维度和 MCP 语义能力。
 3. 获取资料：调用工具并建立证据账本。
 4. 验证证据：检查来源、日期、单位、范围、修订和冲突。
 5. 执行分析：按需读取 `reasoning-patterns`，应用选定的问题树和推理模式。
 6. 规划图表：把 visual_requirements 作为候选池，从中选择有可比数据、能支撑核心结论且类型匹配的项目，达到 minimum_charts 并覆盖多个核心章节；使用 `report_chart.compose` 逐张编译为 `industry-report-chart/v1`；不得手写任意 ECharts option 或 JavaScript。
-7. 撰写报告：严格按所选主题蓝图的一至三级目录逐节完成，不得用通用三段式替代；每章按问题、证据、比较、机制、判断、限定条件和含义组织。
+7. 撰写报告：严格按标准蓝图的一至三级目录逐节完成，不得用通用三段式替代；每章按问题、证据、比较、机制、判断、限定条件和含义组织。
 8. 审计结果：统计中文有效正文字符数并逐项检查蓝图中的 required_outputs、quality_gates、证据覆盖率和跨章节一致性；未通过时先修订再交付。
 9. 完成交付：输出目录、报告、标准图表块、执行摘要、来源、假设和信息缺口。
 
@@ -69,8 +68,8 @@ description: "使用蒸馏的分析方法和 MCP 工具生成证据可追溯的�
 输出以下内容：
 
 1. 封面信息、完整一至三级目录和执行摘要；摘要只能使用正文已经论证的结论。
-2. 严格覆盖所选主题蓝图规定的全部一级章节、二级节、三级小节和交付物。
-3. 正文必须达到蓝图由同主题参考报告篇幅反推的目标字符区间；不得自行回退为 2500—4000 字或其他数千字摘要。
+2. 严格覆盖标准蓝图规定的全部必选章节、适用的可选章节和交付物。
+3. 正文必须达到蓝图由全部来源报告篇幅反推的目标字符区间；不得自行回退为 2500—4000 字或其他数千字摘要。
 4. 至少达到蓝图规定的标准图表、定量展示、Markdown 表格和来源条目数量；只原样使用 report_chart.compose 成功响应中的 data.markdown_block。
 5. 单列情景假设、反方证据、风险、信息缺口及数据来源与口径。
 6. 关键计算保留可复现输入；禁止用装饰性星级或无定义评分代替分析。

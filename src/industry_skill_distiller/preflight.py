@@ -4,6 +4,7 @@ from typing import Any, Dict
 from .config import AppConfig, ensure_runtime_directories
 from .llm.base import LLMClient
 from .mcp import CapabilityBindings, MCPContractRegistry
+from .schema import validate_file
 from .util import load_json, scan_secrets
 
 
@@ -18,6 +19,20 @@ def run_preflight(
         value = load_json(path)
         if not isinstance(value, dict) or value.get("type") != "object":
             raise ValueError(f"Schema root must be an object schema: {path}")
+    framework = load_json(config.paths.standard_report_framework_file)
+    if (
+        not isinstance(framework, dict)
+        or not framework.get("framework_id")
+        or not framework.get("outline")
+    ):
+        raise ValueError(
+            "Standard report framework must define framework_id and outline: "
+            f"{config.paths.standard_report_framework_file}"
+        )
+    validate_file(
+        framework,
+        config.paths.schemas_dir / "standard-report-framework.schema.json",
+    )
 
     contracts = MCPContractRegistry(config.paths.mcp_contracts_file)
     bindings = CapabilityBindings(config.paths.mcp_bindings_file, contracts)
@@ -46,6 +61,9 @@ def run_preflight(
             "work_dir": str(config.paths.work_dir),
             "runs_dir": str(config.paths.runs_dir),
             "dist_dir": str(config.paths.dist_dir),
+            "standard_report_framework_file": str(
+                config.paths.standard_report_framework_file
+            ),
             "runtime_skill_dir": (
                 str(config.deployment.target_dir)
                 if config.deployment is not None

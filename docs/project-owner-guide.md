@@ -8,7 +8,9 @@
 
 ## 0. Owner 的一句话
 
-本项目不是把若干报告拼进 Prompt，也不是让模型模仿某一篇报告；它面向 `reports/` 中数量可变的参考资料集合，把其中的**研究主题、问题树、章节职责、分析方法、证据要求、写作套路和质量标准**蒸馏为结构化资产，再编译成可移植 Skill。运行时由 IntelligentOffice 根据用户主题选择相应蓝图，调用数据工具取得事实证据，并在质量门禁通过后只交付完整报告正文。
+本项目不是把若干报告拼进 Prompt，也不是让模型模仿某一篇报告；它面向 `reports/` 中数量可变的参考资料集合，把其中的**问题树、分析方法、证据要求、写作套路和质量标准**蒸馏为结构化资产，再把这些方法映射到行内唯一标准报告框架并编译成可移植 Skill。运行时由 IntelligentOffice 直接加载唯一蓝图，不再选择主题；系统调用既有数据工具取得事实证据，并在质量门禁通过后只交付完整报告正文。
+
+> 当前版本只发布 `standard-industry-report` 一份蓝图。其目录、顺序、名称和必选/可选属性由 `config/standard-industry-report-framework.json` 锁定；历史研报结构只用于蒸馏方法，不能改变最终报告目录。
 
 ## 1. 三十秒讲清项目
 
@@ -28,7 +30,7 @@
 | 系统 | 发生时间 | 主要职责 | 核心产物 |
 |---|---|---|---|
 | 离线蒸馏与编译 | 参考资料变更时 | 从报告中提炼“怎么研究、怎么组织、怎么验收” | report profile、method cards、method library、theme blueprints、portable Skill |
-| 在线报告生成 | 每次用户请求时 | 识别主题、取得事实、执行分析、通过门禁、交付正文 | 工具事件、证据账本、主题化行业报告 |
+| 在线报告生成 | 每次用户请求时 | 加载标准蓝图、取得事实、执行分析、通过门禁、交付正文 | 工具事件、证据账本、标准行业报告 |
 
 ### 1.3 当前成果数字
 
@@ -61,7 +63,7 @@
 多篇参考 PDF / DOCX（数量可变）
     │
     ▼
-登记去重 → 解析规范化 → 单篇画像 / 方法卡 → 跨报告方法库 / 主题蓝图
+登记去重 → 解析规范化 → 单篇画像 / 方法卡 → 跨报告方法库 → 标准章节方法映射 → 唯一蓝图
     │                                                │
     └────────────── 可审计的中间产物 ───────────────┘
                                                      │
@@ -69,7 +71,7 @@
                                             Skill 编译与原子发布
                                                      │
                                                      ▼
-用户请求 → 意图识别 → 主题澄清/路由 → 预加载方法与蓝图 → ReAct 取证
+用户请求 → 意图识别 → 直接加载唯一标准蓝图 → 预加载方法 → ReAct 取证
                                                      │
                                                      ▼
                                          章节检查 + 质量门禁
@@ -146,15 +148,19 @@ Pipeline 将全部方法卡做归一化、去重和跨报告合成，形成：�
 - `schemas/method-library.schema.json`
 - 产物：`work/cross-report/method-library.json`
 
-### 4.6 阶段 6：主题化报告蓝图
+### 4.6 阶段 6：唯一标准报告蓝图
 
 这是蒸馏资产真正影响运行时输出的核心。系统不会直接拿 `primary_theme` 或报告标题聚类，而是把每篇报告全部正文分块得到的方法卡压缩为 `whole_document_signals`，再结合完整目录、报告画像和方法库划分研究视角。生成出的主题必须处在相同抽象层级，每个主题至少有多篇报告的全文核心支撑，并显式记录纳入范围、排除范围、降级为小节的具体议题及与相邻主题的区别。每个主题最终形成一份章节级交付合同，包含默认标题、读者、决策问题、完整目录、每章目标、证据要求、分析方法、必交付结果、写作要求和质量门禁。
 
 主要依据：
 
 - `src/industry_skill_distiller/distill/service.py::synthesize_report_blueprints`
-- `schemas/report-blueprints.schema.json`
-- 产物：`work/cross-report/report-blueprints.json`
+- 固定框架：`config/standard-industry-report-framework.json`
+- 映射 Schema：`schemas/section-method-mapping.schema.json`
+- 蓝图 Schema：`schemas/standard-report-blueprint.schema.json`
+- 产物：`work/cross-report/standard-report-blueprint.json`
+
+该阶段仍综合单篇画像、方法卡、跨报告方法库和来源报告统计，生成章节目标、必答问题、证据要求、适用分析方法、来源锚点、候选可视化、篇幅及质量门禁。与旧版唯一不同的是不再做主题聚类，而是对固定目录逐章生成完整交付契约。
 
 ### 4.7 阶段 7：验证、编译与原子发布
 
@@ -173,7 +179,7 @@ Pipeline 将全部方法卡做归一化、去重和跨报告合成，形成：�
 
 ## 5. 当前报告主题
 
-当用户只说“帮我生成一份存储报告”时，系统不会立即取数，而是先让用户从本版 Skill 的候选主题中选择方向。候选方向统一按“研究对象域 + 核心决策任务”划分；AI、HBM、2030 等单项技术、年份或观点只作为相应方向下的重点议题。主题数量和名称不是产品代码中的常量，必须由全部正文分块信号、完整目录和跨报告核心支撑共同确认，不能只根据标题或摘要生成。下表以本版 `report-blueprints.json` 为准；参考报告集合变化后需重新蒸馏并同步更新。
+当用户只说“帮我生成一份存储报告”时，系统直接加载 `standard-industry-report` 蓝图。用户补充的行业、产品、地域、时间范围和重点问题作为标准章节内的研究参数，不触发主题选择，也不能改变固定目录。参考报告集合变化后需要重新蒸馏，以更新各章节的方法、证据、可视化和覆盖缺口。
 
 <!-- GENERATED_THEME_TABLE_START -->
 | 主题 ID | 用户看到的方向 | 主要回答什么 | 目标篇幅 |
@@ -183,7 +189,7 @@ Pipeline 将全部方法卡做归一化、去重和跨报告合成，形成：�
 | `theme-enterprise-storage-architecture` | 企业级数据存储系统架构重构与软件定义存储市场渗透 | 分析IT系统架构重构逻辑，评估软件定义存储(SDS)及分布式存储在典型行业的渗透率与市场规模。 | 24,000—37,000 字 |
 <!-- GENERATED_THEME_TABLE_END -->
 
-主题蓝图运行时位置：`intelligentoffice/src/tools/skills/generate-storage-industry-report/references/report-blueprints.json`。
+重新编译后的标准蓝图运行时位置：`intelligentoffice/src/tools/skills/generate-storage-industry-report/references/report-blueprint.json`。
 
 ## 6. 在线报告生成流程
 

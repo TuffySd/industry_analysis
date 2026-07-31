@@ -491,9 +491,7 @@ class OneAgent:
             active_skill = intent_result.strategy_result.get("skill")
             all_skills = intent_result.strategy_result.get("skills", [])
 
-        # 存储报告主题路由是编译期蓝图驱动的确定性门禁：
-        # 1) 泛化请求先澄清主题，不调用工具；2) 上一轮选择序号可恢复该 Skill；
-        # 3) 已带周期/HBM/国产替代等方向的请求直接匹配唯一蓝图。
+        # 存储报告统一加载编译期唯一标准蓝图，不再进行主题选择。
         from src.tools.local_tools.storage_industry_report_tools import (
             render_storage_report_theme_prompt,
             resolve_storage_report_theme,
@@ -506,29 +504,14 @@ class OneAgent:
         selected_storage_theme = resolve_storage_report_theme(
             text, storage_history_text
         )
-        is_storage_theme_followup = (
-            selected_storage_theme is not None
-            and "选择存储行业报告方向" in storage_history_text
-        )
-        if is_storage_theme_followup and active_skill != "generate-storage-industry-report":
-            active_skill = "generate-storage-industry-report"
-            all_skills = [active_skill]
-            intent_result.intent_type = "FINANCE.STORAGE_INDUSTRY_REPORT"
-            intent_result.is_fallback = False
-            intent_result.strategy_result = {
-                "skill": active_skill,
-                "skills": all_skills,
-                "intent_type": intent_result.intent_type,
-                "intent_name": "存储行业研究报告生成",
-            }
         if active_skill == "generate-storage-industry-report":
             if selected_storage_theme is not None:
                 storage_report_theme_id = selected_storage_theme["theme_id"]
                 rewritten_text = (
                     f"{rewritten_text}\n\n"
-                    f"已选报告主题：{selected_storage_theme['name']}"
-                    f"（theme_id={storage_report_theme_id}）。"
-                    "必须严格执行宿主注入的对应章节级报告蓝图。"
+                    f"已加载唯一标准报告蓝图：{selected_storage_theme['name']}"
+                    f"（blueprint_id={storage_report_theme_id}）。"
+                    "必须严格执行宿主注入的固定目录和章节级交付契约。"
                 )
 
         # 发送意图识别事件到前端（payload 字段使用 camelCase，与 AG-UI 协议字段风格一致）
@@ -1420,7 +1403,7 @@ class AgentFactory:
                 标题的多行列表）。非空时拼入 base_prompt，位于画像段之后、技能说明之前。
             intent_type: 本轮命中的意图类型；用于按 profile_schema.json 的
                 intent_field_groups 仅注入相关画像分组，未命中映射则保留旧的「注入全部」行为。
-            storage_report_theme_id: 编译期主题蓝图 ID；存储报告必须非空后才进入执行。
+            storage_report_theme_id: 编译期唯一标准蓝图 ID；保留参数名以兼容既有调用。
         """
         # 构建基础 system prompt
         current_time = datetime.now().strftime("%Y-%m-%d %H:%M %A")
@@ -1487,8 +1470,8 @@ class AgentFactory:
             )
             if storage_report_theme_id:
                 base_prompt += (
-                    "\n\n## 本轮唯一生效的主题化报告蓝图\n"
-                    "以下蓝图是本轮的章节级交付契约，优先级高于通用报告骨架。"
+                    "\n\n## 本轮唯一生效的标准行业报告蓝图\n"
+                    "以下蓝图是本轮固定目录和章节级交付契约，优先级高于通用报告骨架。"
                     "不得删减章节、合并成三段式报告或用资料罗列替代分析。\n\n"
                     f"{render_storage_report_blueprint(storage_report_theme_id)}"
                 )

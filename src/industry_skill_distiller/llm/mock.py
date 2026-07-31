@@ -36,6 +36,8 @@ class MockLLMClient:
             value = self._library(request.context)
         elif operation == "synthesize_report_blueprints":
             value = self._report_blueprints(request.context)
+        elif operation == "map_methods_to_standard_blueprint":
+            value = self._standard_blueprint_mapping(request.context)
         else:
             raise LLMError(f"Mock LLM has no response for operation {operation}")
         validate(value, request.response_schema)
@@ -674,5 +676,122 @@ class MockLLMClient:
                     "技术路线与需求演进",
                     ["技术", "人工智能", "高带宽内存", "市场空间"],
                 ),
+            ],
+        }
+
+    @staticmethod
+    def _standard_blueprint_mapping(
+        context: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        framework = dict(context.get("standard_framework") or {})
+        library = dict(context.get("method_library") or {})
+        dimensions = list(library.get("dimensions") or [])
+        dimension_ids = [
+            str(item.get("dimension_id"))
+            for item in dimensions
+            if item.get("dimension_id")
+        ]
+        selected_dimension_ids = dimension_ids[: min(3, len(dimension_ids))]
+        report_methods = list(context.get("per_report_methods") or [])
+        anchors = []
+        for report in report_methods[:2]:
+            document_id = str(report.get("document_id") or "")
+            cards = list(report.get("cards") or [])
+            if not document_id or not cards:
+                continue
+            card = cards[0]
+            method_id = str(card.get("method_id") or "")
+            evidence_ids = [
+                str(item) for item in card.get("evidence_ids") or []
+            ]
+            if method_id and evidence_ids:
+                anchors.append(
+                    {
+                        "document_id": document_id,
+                        "evidence_ids": evidence_ids[:2],
+                        "method_ids": [method_id],
+                        "inherited_structure": "继承来源研报中的问题、证据、比较和判断分析动作",
+                    }
+                )
+        visuals = []
+        if dimensions:
+            for visual in dimensions[0].get("visual_outputs") or []:
+                chart_type = str(visual.get("chart_type") or "line")
+                if chart_type not in {
+                    "line",
+                    "bar",
+                    "stacked_bar",
+                    "area",
+                    "pie",
+                    "scatter",
+                    "waterfall",
+                    "table",
+                    "diagram",
+                }:
+                    chart_type = "line"
+                visuals.append(
+                    {
+                        "chart_type": chart_type,
+                        "analytical_purpose": str(
+                            visual.get("analytical_purpose")
+                            or "支撑本节核心比较和趋势判断"
+                        ),
+                        "data_requirements": list(
+                            visual.get("required_fields")
+                            or ["时间或分类维度", "可比指标"]
+                        ),
+                        "source_requirements": list(
+                            visual.get("source_requirements")
+                            or ["来源", "时点", "统计口径"]
+                        ),
+                    }
+                )
+
+        sections = []
+
+        def collect(items: List[Dict[str, Any]]) -> None:
+            for item in items:
+                sections.append(item)
+                collect(list(item.get("children") or []))
+
+        collect(list(framework.get("outline") or []))
+        status = "covered" if selected_dimension_ids else "gap"
+        return {
+            "schema_version": "1.0",
+            "framework_id": str(framework.get("framework_id") or ""),
+            "mappings": [
+                {
+                    "section_id": str(section.get("section_id") or ""),
+                    "dimension_ids": list(selected_dimension_ids),
+                    "coverage_status": status,
+                    "mapping_reason": (
+                        "所选方法能够支持本节的问题拆解、证据比较和结论形成。"
+                        if selected_dimension_ids
+                        else "当前方法库中没有可可靠支撑本节的分析方法。"
+                    ),
+                    "gap_description": (
+                        ""
+                        if selected_dimension_ids
+                        else "需要补充与本节目标直接对应的方法卡。"
+                    ),
+                    "analysis_methods": [
+                        "按本节问题建立指标口径，组织证据、比较、机制、判断和反证。"
+                    ],
+                    "writing_requirements": [
+                        "先给来源、时点和口径，再呈现比较结果、结论及成立条件。"
+                    ],
+                    "source_anchors": list(anchors),
+                    "visual_requirements": (
+                        list(visuals)
+                        if int(section.get("level") or 1) >= 2
+                        else []
+                    ),
+                }
+                for section in sections
+            ],
+            "unmapped_dimension_ids": [
+                item
+                for item in dimension_ids
+                if item not in selected_dimension_ids
             ],
         }

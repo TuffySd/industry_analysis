@@ -64,6 +64,9 @@ def run_demo(workspace: Path, project_root: Path) -> Dict[str, Any]:
             "mcp_bindings_file": str(
                 project_root / "config/mcp-bindings.mock.json"
             ),
+            "standard_report_framework_file": str(
+                project_root / "config/standard-industry-report-framework.json"
+            ),
         },
         "llm": {
             "provider": "mock",

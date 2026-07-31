@@ -12,6 +12,7 @@
     "content_hashes",
     "source_document_ids",
     "required_capabilities",
+    "report_blueprint_id",
     "validation"
   ],
   "properties": {
@@ -26,7 +27,7 @@
     "content_hashes": {"type": "object"},
     "source_document_ids": {"type": "array", "items": {"type": "string"}},
     "required_capabilities": {"type": "array", "items": {"type": "string"}},
-    "report_theme_ids": {"type": "array", "items": {"type": "string"}},
+    "report_blueprint_id": {"type": "string"},
     "validation": {
       "type": "object",
       "required": ["portable_contract", "secret_scan"],

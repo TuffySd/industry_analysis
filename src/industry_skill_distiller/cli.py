@@ -31,6 +31,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip the live LLM health check; intended only for controlled debugging.",
     )
+    blueprint_parser = subparsers.add_parser(
+        "rebuild-blueprint",
+        help=(
+            "Rebuild the single standard report blueprint from cached "
+            "profiles, method cards, and method library without re-extraction."
+        ),
+    )
+    blueprint_parser.add_argument("--config", type=Path, required=True)
+    blueprint_parser.add_argument(
+        "--skip-health-check",
+        action="store_true",
+        help="Skip the live LLM health check; intended only for controlled debugging.",
+    )
 
     preflight_parser = subparsers.add_parser(
         "preflight", help="Validate configuration and service contracts."
@@ -69,6 +82,13 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         if args.command == "run":
             pipeline = DistillationPipeline.from_config_path(args.config)
             _json_print(pipeline.run(check_llm=not args.skip_health_check))
+        elif args.command == "rebuild-blueprint":
+            pipeline = DistillationPipeline.from_config_path(args.config)
+            _json_print(
+                pipeline.rebuild_blueprint_from_cache(
+                    check_llm=not args.skip_health_check
+                )
+            )
         elif args.command == "preflight":
             config = load_config(args.config)
             llm = build_llm_client(config)

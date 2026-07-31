@@ -39,10 +39,10 @@ class CompilerTests(unittest.TestCase):
                 (target / "references/distillation-provenance.md").is_file()
             )
             self.assertTrue(
-                (target / "references/report-blueprints.md").is_file()
+                (target / "references/report-blueprint.md").is_file()
             )
             self.assertTrue(
-                (target / "references/report-blueprints.json").is_file()
+                (target / "references/report-blueprint.json").is_file()
             )
             reference_index = json.loads(
                 (target / "references/index.json").read_text(encoding="utf-8")
@@ -51,7 +51,7 @@ class CompilerTests(unittest.TestCase):
                 reference_index["reader_capability_id"],
                 "analysis_reference.get",
             )
-            self.assertEqual(len(reference_index["references"]), 10)
+            self.assertEqual(len(reference_index["references"]), 9)
             self.assertTrue(
                 (target / "references/chart-rendering-contract.md").is_file()
             )
@@ -66,7 +66,7 @@ class CompilerTests(unittest.TestCase):
             self.assertIn("## 证据规则", text)
             self.assertIn("## 参考资料按需加载", text)
             self.assertIn("`analysis_reference.get`", text)
-            self.assertIn("主题未确定前不得取数或撰写正文", text)
+            self.assertIn("不再选择主题蓝图", text)
             self.assertIn("`industry-report-chart/v1`", text)
 
     def test_single_file_profile_has_no_reference_directory(self):

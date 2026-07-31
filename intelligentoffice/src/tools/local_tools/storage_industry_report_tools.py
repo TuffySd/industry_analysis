@@ -19,9 +19,15 @@ _SKILL_ROOT = (
     / "generate-storage-industry-report"
 )
 _REFERENCE_INDEX = _SKILL_ROOT / "references" / "index.json"
+_STANDARD_REPORT_BLUEPRINT = (
+    _SKILL_ROOT / "references" / "report-blueprint.json"
+)
+_PROJECT_ROOT = Path(__file__).resolve().parents[4]
+_STANDARD_FRAMEWORK_CONFIG = (
+    _PROJECT_ROOT / "config" / "standard-industry-report-framework.json"
+)
 _REPORT_BLUEPRINTS = _SKILL_ROOT / "references" / "report-blueprints.json"
 REQUIRED_REPORT_REFERENCE_IDS = (
-    "report-skeletons",
     "analysis-dimensions",
     "source-policy",
     "reasoning-patterns",
@@ -56,7 +62,29 @@ _REPORT_CHART_BLOCK = re.compile(
 
 
 def load_storage_report_blueprints() -> dict[str, Any]:
-    """读取编译期生成的主题目录和章节级报告契约。"""
+    """读取唯一标准蓝图；兼容尚未重新编译的旧多主题产物。"""
+    if _STANDARD_REPORT_BLUEPRINT.is_file():
+        blueprint = json.loads(
+            _STANDARD_REPORT_BLUEPRINT.read_text(encoding="utf-8")
+        )
+        if not blueprint.get("blueprint_id") or not blueprint.get("outline"):
+            raise RuntimeError("存储行业标准蓝图为空")
+        return {
+            "schema_version": str(
+                blueprint.get("schema_version") or "1.0"
+            ),
+            "standard_blueprint": blueprint,
+            "themes": [_standard_blueprint_as_legacy_theme(blueprint)],
+        }
+    if _STANDARD_FRAMEWORK_CONFIG.is_file() and _REPORT_BLUEPRINTS.is_file():
+        blueprint = _build_compat_standard_blueprint()
+        return {
+            "schema_version": str(
+                blueprint.get("schema_version") or "1.0"
+            ),
+            "standard_blueprint": blueprint,
+            "themes": [_standard_blueprint_as_legacy_theme(blueprint)],
+        }
     payload = json.loads(_REPORT_BLUEPRINTS.read_text(encoding="utf-8"))
     themes = payload.get("themes")
     if not isinstance(themes, list) or not themes:
@@ -64,106 +92,318 @@ def load_storage_report_blueprints() -> dict[str, Any]:
     return payload
 
 
+def _build_compat_standard_blueprint() -> dict[str, Any]:
+    """用旧产物的方法信息填充固定框架，供部署前平滑升级。"""
+    framework = json.loads(
+        _STANDARD_FRAMEWORK_CONFIG.read_text(encoding="utf-8")
+    )
+    legacy = json.loads(_REPORT_BLUEPRINTS.read_text(encoding="utf-8"))
+    themes = list(legacy.get("themes") or [])
+    dimension_ids = list(
+        dict.fromkeys(
+            str(value)
+            for theme in themes
+            for chapter in theme.get("outline") or []
+            for value in chapter.get("required_dimensions") or []
+            if value
+        )
+    )
+    analysis_methods = list(
+        dict.fromkeys(
+            str(value)
+            for theme in themes
+            for chapter in theme.get("outline") or []
+            for value in chapter.get("analysis_methods") or []
+            if value
+        )
+    ) or ["按问题、证据、比较、机制、判断和反证组织分析"]
+    writing_requirements = list(
+        dict.fromkeys(
+            str(value)
+            for theme in themes
+            for chapter in theme.get("outline") or []
+            for value in chapter.get("writing_requirements") or []
+            if value
+        )
+    ) or ["先呈现证据和口径，再给出判断及成立条件"]
+    anchors = []
+    visuals = []
+    for theme in themes:
+        for chapter in theme.get("outline") or []:
+            anchors.extend(chapter.get("source_anchors") or [])
+            for section in chapter.get("sections") or []:
+                anchors.extend(section.get("source_anchors") or [])
+                visuals.extend(section.get("visual_requirements") or [])
+    unique_anchors = []
+    for anchor in anchors:
+        if anchor not in unique_anchors:
+            unique_anchors.append(anchor)
+    unique_visuals = []
+    for visual in visuals:
+        if visual not in unique_visuals:
+            unique_visuals.append(visual)
+
+    def build_section(source: dict[str, Any]) -> dict[str, Any]:
+        return {
+            **source,
+            "method_dimension_ids": dimension_ids[:3],
+            "mapping_reason": "兼容升级阶段继承旧蓝图已验证的方法、证据和可视化契约。",
+            "coverage_status": "partial" if dimension_ids else "gap",
+            "gap_description": (
+                "重新运行蒸馏后将生成该章节的精确方法映射。"
+                if dimension_ids
+                else "旧产物没有可复用分析维度，需要重新蒸馏。"
+            ),
+            "analysis_methods": analysis_methods[:4],
+            "writing_requirements": writing_requirements[:3],
+            "source_anchors": unique_anchors[:3],
+            "visual_requirements": (
+                unique_visuals[:2]
+                if int(source.get("level") or 1) >= 2
+                else []
+            ),
+            "children": [
+                build_section(item)
+                for item in source.get("children") or []
+            ],
+        }
+
+    outline = [
+        build_section(item) for item in framework.get("outline") or []
+    ]
+    all_sections = []
+
+    def collect(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            all_sections.append(item)
+            collect(list(item.get("children") or []))
+
+    collect(outline)
+    capabilities = list(
+        dict.fromkeys(
+            str(value)
+            for theme in themes
+            for value in theme.get("required_capabilities") or []
+            if value
+        )
+    )
+    optional_capabilities = list(
+        dict.fromkeys(
+            str(value)
+            for theme in themes
+            for value in theme.get("optional_capabilities") or []
+            if value
+        )
+    )
+    source_document_ids = list(
+        dict.fromkeys(
+            str(value)
+            for theme in themes
+            for value in theme.get("source_document_ids") or []
+            if value
+        )
+    )
+    quality = dict(
+        themes[0].get("quality_gates") or {}
+        if themes
+        else {}
+    )
+    quality.update(framework.get("quality_gates") or {})
+    quality.setdefault("target_length_chars", "15000—22000字（中文有效正文）")
+    quality.setdefault("target_length_min_chars", 15000)
+    quality.setdefault("target_length_max_chars", 22000)
+    quality.setdefault("target_length_basis", "兼容升级阶段沿用旧蓝图篇幅门禁")
+    quality.setdefault("minimum_charts", 3)
+    quality.setdefault("minimum_source_items", 5)
+    quality.setdefault(
+        "reference_length_stats",
+        {
+            "source_count": max(1, len(source_document_ids)),
+            "min_chars": 12000,
+            "median_chars": 18000,
+            "max_chars": 26000,
+            "min_pages": 20,
+            "median_pages": 30,
+            "max_pages": 45,
+        },
+    )
+    quality.setdefault(
+        "reference_maturity_stats",
+        {
+            "median_toc_entries": 16,
+            "maximum_toc_depth": 3,
+            "median_body_visual_exhibits": 8,
+            "median_table_exhibits": 2,
+        },
+    )
+    return {
+        "schema_version": "1.0",
+        "blueprint_id": str(framework["framework_id"]),
+        "name": str(framework["name"]),
+        "default_title": str(framework["default_title"]),
+        "description": str(framework["description"]),
+        "source_framework": str(framework["source_document"]),
+        "source_document_ids": source_document_ids or ["legacy-source"],
+        "target_readers": list(framework["target_readers"]),
+        "required_capabilities": capabilities,
+        "optional_capabilities": optional_capabilities,
+        "outline": outline,
+        "narrative_flow": list(framework["narrative_flow"]),
+        "quality_gates": quality,
+        "coverage_summary": {
+            "section_count": len(all_sections),
+            "covered_count": 0,
+            "partial_count": len(all_sections) if dimension_ids else 0,
+            "gap_count": 0 if dimension_ids else len(all_sections),
+            "mapped_dimension_count": len(dimension_ids[:3]),
+        },
+        "unmapped_dimension_ids": [],
+    }
+
+
+def load_storage_report_blueprint() -> dict[str, Any]:
+    """返回在线端唯一生效的标准报告蓝图。"""
+    payload = load_storage_report_blueprints()
+    if payload.get("standard_blueprint"):
+        return dict(payload["standard_blueprint"])
+    themes = list(payload.get("themes") or [])
+    if not themes:
+        raise RuntimeError("存储行业报告蓝图为空")
+    # 旧产物只用于平滑升级；重新蒸馏后会由 report-blueprint.json 替换。
+    return dict(themes[0])
+
+
+def _standard_blueprint_as_legacy_theme(
+    blueprint: dict[str, Any],
+) -> dict[str, Any]:
+    """把单蓝图适配为既有执行审计所需的章节契约形状。"""
+
+    def section_contract(section: dict[str, Any]) -> dict[str, Any]:
+        children = list(section.get("children") or [])
+        return {
+            "section_id": str(section.get("section_id") or ""),
+            "title": str(section.get("title") or ""),
+            "objective": str(section.get("objective") or ""),
+            "questions": list(section.get("questions") or []),
+            "evidence_requirements": list(
+                section.get("evidence_requirements") or []
+            ),
+            "analysis_methods": list(
+                section.get("analysis_methods") or []
+            ),
+            "required_outputs": list(
+                section.get("required_outputs") or []
+            ),
+            "visual_requirements": list(
+                section.get("visual_requirements") or []
+            ),
+            "source_anchors": list(section.get("source_anchors") or []),
+            "subsections": [
+                {
+                    "subsection_id": str(
+                        child.get("section_id") or ""
+                    ),
+                    "title": str(child.get("title") or ""),
+                    "purpose": str(child.get("objective") or ""),
+                    "required_outputs": list(
+                        child.get("required_outputs") or []
+                    ),
+                }
+                for child in children
+            ],
+        }
+
+    outline = []
+    for chapter in blueprint.get("outline") or []:
+        child_sections = [
+            section_contract(item)
+            for item in chapter.get("children") or []
+        ]
+        outline.append(
+            {
+                "chapter_id": str(chapter.get("section_id") or ""),
+                "title": str(chapter.get("title") or ""),
+                "objective": str(chapter.get("objective") or ""),
+                "required_dimensions": list(
+                    chapter.get("method_dimension_ids") or []
+                ),
+                "questions": list(chapter.get("questions") or []),
+                "evidence_requirements": list(
+                    chapter.get("evidence_requirements") or []
+                ),
+                "analysis_methods": list(
+                    chapter.get("analysis_methods") or []
+                ),
+                "required_outputs": list(
+                    chapter.get("required_outputs") or []
+                ),
+                "writing_requirements": list(
+                    chapter.get("writing_requirements") or []
+                ),
+                "source_anchors": list(
+                    chapter.get("source_anchors") or []
+                ),
+                "sections": child_sections,
+            }
+        )
+    decision_questions = [
+        str(question)
+        for chapter in blueprint.get("outline") or []
+        for question in chapter.get("questions") or []
+    ]
+    return {
+        "theme_id": str(blueprint.get("blueprint_id") or ""),
+        "name": str(blueprint.get("name") or ""),
+        "description": str(blueprint.get("description") or ""),
+        "default_title": str(blueprint.get("default_title") or ""),
+        "target_readers": list(blueprint.get("target_readers") or []),
+        "aliases": ["标准行业研究报告", "行业研究报告"],
+        "scope_boundary": {
+            "primary_decision_task": "按行内标准框架完成完整行业研究和业务策略转化",
+            "included_topics": [
+                "行业总体情况",
+                "代表企业竞争力分析",
+                "行业风险提示",
+                "业务策略指引",
+            ],
+            "excluded_topics": ["改变标准目录或另选主题模板"],
+            "specific_topics_as_subsections": [],
+        },
+        "differentiation": "本系统仅有这一份标准蓝图，不存在主题间选择。",
+        "decision_questions": decision_questions,
+        "required_capabilities": list(
+            blueprint.get("required_capabilities") or []
+        ),
+        "optional_capabilities": list(
+            blueprint.get("optional_capabilities") or []
+        ),
+        "outline": outline,
+        "quality_gates": dict(blueprint.get("quality_gates") or {}),
+    }
+
+
 def list_storage_report_themes() -> list[dict[str, Any]]:
     return list(load_storage_report_blueprints()["themes"])
 
 
 def render_storage_report_theme_prompt() -> str:
-    payload = load_storage_report_blueprints()
-    taxonomy = payload.get("theme_taxonomy") or {}
-    lines = [
-        "为了按对应研究框架生成一份完整报告，请先选择一个同粒度的研究视角：",
-        taxonomy.get("granularity_rule", ""),
-        "AI、HBM、2030等具体议题可作为所选视角下的重点小节补充。",
-        "",
-    ]
-    for index, theme in enumerate(list_storage_report_themes(), 1):
-        primary_task = (theme.get("scope_boundary") or {}).get(
-            "primary_decision_task", theme["description"]
-        )
-        lines.append(f"{index}. **{theme['name']}**：{primary_task}")
-    lines.extend(
-        [
-            "",
-            "请回复序号或直接说明方向；也可以补充重点产品、地域、读者和预测周期。",
-        ]
+    blueprint = load_storage_report_blueprint()
+    return (
+        "本系统已固定使用唯一的标准行业研究报告蓝图："
+        f"{blueprint.get('name', '标准行业研究报告')}。"
+        "请直接补充研究行业、地域、数据截止日、读者和重点问题。"
     )
-    return "\n".join(lines)
 
 
 def resolve_storage_report_theme(
     text: str,
     history_text: str = "",
 ) -> Optional[dict[str, Any]]:
-    """从明确主题、别名或上一轮主题选择序号中解析唯一蓝图。"""
+    """返回唯一标准蓝图；保留函数名以兼容既有宿主调用。"""
     themes = list_storage_report_themes()
-    clean = re.sub(r"[\s，,。；;：:、\-_/]", "", str(text or "")).lower()
-    if not clean:
+    if not str(text or "").strip() or not themes:
         return None
-
-    selection_map = {
-        "一": 1,
-        "二": 2,
-        "三": 3,
-        "四": 4,
-        "五": 5,
-        "六": 6,
-        "七": 7,
-        "八": 8,
-        "九": 9,
-    }
-    selection_match = re.fullmatch(
-        r"(?:第)?([1-9]\d*|[一二三四五六七八九])(?:个|项|种|主题|方向)?",
-        clean,
-    )
-    if selection_match and (
-        "选择存储行业报告方向" in history_text
-        or "选择一个同粒度的研究视角" in history_text
-    ):
-        token = selection_match.group(1)
-        index = int(token) if token.isdigit() else selection_map[token]
-        if 1 <= index <= len(themes):
-            return themes[index - 1]
-
-    exact_matches = [
-        theme
-        for theme in themes
-        if clean
-        in {
-            re.sub(r"[\s，,。；;：:、\-_/]", "", str(value)).lower()
-            for value in [theme.get("theme_id"), theme.get("name")]
-        }
-    ]
-    if len(exact_matches) == 1:
-        return exact_matches[0]
-
-    # 用户在较长请求中写出完整主题名时，视为显式选择。主题正文中仍可能
-    # 同时出现 HBM、产业链等其他主题的别名，它们只表示本报告的重点小节，
-    # 不应覆盖完整主题名。
-    named_matches = [
-        theme
-        for theme in themes
-        if re.sub(
-            r"[\s，,。；;：:、\-_/]",
-            "",
-            str(theme.get("name") or ""),
-        ).lower()
-        in clean
-    ]
-    if len(named_matches) == 1:
-        return named_matches[0]
-
-    matched: list[dict[str, Any]] = []
-    for theme in themes:
-        aliases = [theme.get("name", ""), *theme.get("aliases", [])]
-        if any(
-            re.sub(r"[\s，,。；;：:、\-_/]", "", str(alias)).lower()
-            in clean
-            for alias in aliases
-            if str(alias).strip()
-        ):
-            matched.append(theme)
-    return matched[0] if len(matched) == 1 else None
+    return themes[0]
 
 
 def render_storage_report_blueprint(theme_id: str) -> str:
@@ -176,16 +416,16 @@ def render_storage_report_blueprint(theme_id: str) -> str:
         None,
     )
     if theme is None:
-        raise ValueError(f"未知存储行业报告主题：{theme_id}")
+        raise ValueError(f"未知存储行业报告蓝图：{theme_id}")
     lines = [
-        f"# 已选主题：{theme['name']}",
+        f"# 唯一标准报告蓝图：{theme['name']}",
         "",
         theme["description"],
         "",
         f"默认标题：{theme['default_title']}",
         f"目标读者：{'、'.join(theme['target_readers'])}",
         "",
-        "## 研究视角边界",
+        "## 标准框架边界",
         "",
         f"- 核心决策任务：{theme['scope_boundary']['primary_decision_task']}",
         "- 纳入范围：" + "、".join(theme["scope_boundary"]["included_topics"]),
@@ -247,7 +487,7 @@ def render_storage_report_blueprint(theme_id: str) -> str:
         [
             "## 交付质量门禁",
             "",
-            "- 同主题参考报告篇幅："
+            "- 来源参考报告篇幅："
             f"{length_stats['min_chars']}—{length_stats['max_chars']} 字，"
             f"中位数 {length_stats['median_chars']} 字；"
             f"{length_stats['min_pages']}—{length_stats['max_pages']} 页，"

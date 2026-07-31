@@ -564,13 +564,14 @@ class StorageIndustryReportToolTests(unittest.TestCase):
         self.assertTrue(all(item["is_mock"] for item in evidence.values()))
         self.assertTrue(all(item["source"]["uri"] for item in evidence.values()))
 
-    def test_generic_request_requires_theme_and_specific_request_resolves(self):
+    def test_all_requests_use_the_single_standard_blueprint(self):
         prompt = module.render_storage_report_theme_prompt()
         themes = module.list_storage_report_themes()
-        self.assertIn("选择一个同粒度的研究视角", prompt)
-        self.assertIn("AI、HBM、2030等具体议题", prompt)
-        self.assertEqual(prompt.count("**"), len(themes) * 2)
-        self.assertIsNone(module.resolve_storage_report_theme("帮我生成存储报告"))
+        self.assertIn("唯一的标准行业研究报告蓝图", prompt)
+        self.assertEqual(len(themes), 1)
+        generic = module.resolve_storage_report_theme("帮我生成存储报告")
+        self.assertIsNotNone(generic)
+        self.assertEqual(generic["theme_id"], "standard-industry-report")
 
         named_theme = themes[0]
         explicitly_named = module.resolve_storage_report_theme(
@@ -579,81 +580,50 @@ class StorageIndustryReportToolTests(unittest.TestCase):
         self.assertIsNotNone(explicitly_named)
         self.assertEqual(explicitly_named["theme_id"], named_theme["theme_id"])
 
-        selected_index = min(4, len(themes))
-        selected_by_number = module.resolve_storage_report_theme(
-            str(selected_index),
-            history_text=prompt,
-        )
-        self.assertIsNotNone(selected_by_number)
-        self.assertEqual(
-            selected_by_number["theme_id"],
-            themes[selected_index - 1]["theme_id"],
-        )
-
-    def test_theme_length_gates_are_derived_from_reference_reports(self):
+    def test_standard_blueprint_keeps_fixed_framework_and_length_gates(self):
         blueprints = module.load_storage_report_blueprints()
-        self.assertGreaterEqual(len(blueprints["themes"]), 2)
+        self.assertEqual(len(blueprints["themes"]), 1)
+        blueprint = blueprints["standard_blueprint"]
         self.assertEqual(
-            blueprints["theme_taxonomy"]["abstraction_axis"],
-            "domain-and-decision-task",
+            blueprint["blueprint_id"], "standard-industry-report"
         )
-        for theme in blueprints["themes"]:
-            self.assertEqual(
-                theme["abstraction_level"], "domain-and-decision-task"
-            )
-            self.assertNotRegex(theme["name"], r"(?:19|20)\d{2}|全景|综合")
-            self.assertGreaterEqual(
-                sum(
-                    item["support_role"] == "core"
-                    for item in theme["cross_report_support"]
-                ),
-                2,
-            )
-            self.assertEqual(
-                set(theme["source_document_ids"]),
-                {
-                    item["document_id"]
-                    for item in theme["cross_report_support"]
-                },
-            )
-            gates = theme["quality_gates"]
-            stats = gates["reference_length_stats"]
-            self.assertEqual(
-                stats["source_count"],
-                len(theme["source_document_ids"]),
-            )
-            self.assertLessEqual(stats["min_chars"], stats["median_chars"])
-            self.assertLessEqual(stats["median_chars"], stats["max_chars"])
-            self.assertGreater(gates["target_length_min_chars"], 0)
-            self.assertGreater(
-                gates["target_length_max_chars"],
-                gates["target_length_min_chars"],
-            )
-            self.assertGreaterEqual(
-                gates["target_length_min_chars"],
-                stats["median_chars"] * 0.5,
-            )
-            rendered = module.render_storage_report_blueprint(theme["theme_id"])
-            self.assertIn("同主题参考报告篇幅", rendered)
-            self.assertIn(gates["target_length_chars"], rendered)
-            self.assertIn(gates["target_length_basis"], rendered)
-            self.assertTrue(gates["toc_required"])
-            self.assertGreaterEqual(gates["minimum_second_level_sections"], 10)
-            self.assertGreaterEqual(gates["minimum_third_level_sections"], 0)
-            self.assertEqual(
-                gates["chart_contract"], "industry-report-chart/v1"
-            )
-            self.assertGreaterEqual(gates["minimum_charts"], 4)
-            self.assertIn("二级节不少于", rendered)
-            self.assertIn("图表协议", rendered)
-            self.assertIn("研究视角边界", rendered)
-            self.assertIn(theme["differentiation"], rendered)
-            self.assertTrue(
-                all(
-                    len(chapter.get("sections", [])) >= 2
-                    for chapter in theme["outline"]
-                )
-            )
+        self.assertEqual(
+            [item["title"] for item in blueprint["outline"]],
+            [
+                "行业总体情况",
+                "代表企业竞争力分析",
+                "行业风险提示",
+                "业务策略指引",
+            ],
+        )
+        gates = blueprint["quality_gates"]
+        stats = gates["reference_length_stats"]
+        self.assertEqual(
+            stats["source_count"],
+            len(blueprint["source_document_ids"]),
+        )
+        self.assertLessEqual(stats["min_chars"], stats["median_chars"])
+        self.assertLessEqual(stats["median_chars"], stats["max_chars"])
+        self.assertGreater(gates["target_length_min_chars"], 0)
+        self.assertGreater(
+            gates["target_length_max_chars"],
+            gates["target_length_min_chars"],
+        )
+        rendered = module.render_storage_report_blueprint(
+            blueprints["themes"][0]["theme_id"]
+        )
+        self.assertIn(gates["target_length_chars"], rendered)
+        self.assertIn(gates["target_length_basis"], rendered)
+        self.assertTrue(gates["toc_required"])
+        self.assertGreaterEqual(gates["minimum_second_level_sections"], 10)
+        self.assertGreaterEqual(gates["minimum_third_level_sections"], 0)
+        self.assertEqual(
+            gates["chart_contract"], "industry-report-chart/v1"
+        )
+        self.assertGreaterEqual(gates["minimum_charts"], 3)
+        self.assertIn("二级节不少于", rendered)
+        self.assertIn("图表协议", rendered)
+        self.assertIn("本系统仅有这一份标准蓝图", rendered)
 
 
 if __name__ == "__main__":

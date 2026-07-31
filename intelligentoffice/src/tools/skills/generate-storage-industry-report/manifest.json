@@ -1,11 +1,11 @@
 {
   "contract_version": "portable-react-skill/v1",
   "name": "generate-storage-industry-report",
-  "version": "0.1.0+3b7db013",
+  "version": "0.1.0+945cc7b9",
   "profile": "portable-package",
   "created_at": "2026-07-30T07:08:20+00:00",
   "content_hashes": {
-    "SKILL.md": "03b65cf175e9231861b059e975562129962cd93339324cc5ddb4cdffa3b8b017",
+    "SKILL.md": "e33bfa5d8ea517f44df5843bec8cd8946d26f8d61569821a5dd5454ed54b0d35",
     "references/analysis-dimensions.md": "9c028e47c87a5de010f122efe27d677f7be404eafd90a53bc22d4e96ac465b81",
     "references/chart-rendering-contract.md": "cb382b69131b8af4b853201bcaa0a5ff878061a7245c5721e7e1d806c67334e1",
     "references/distillation-provenance.md": "dd4d9ea72893c3accea9f17a5a40692cc0821b3f460261d6afa0d6237fe78d12",
@@ -57,11 +57,7 @@
     "market_data.snapshot",
     "report_chart.compose"
   ],
-  "report_theme_ids": [
-    "theme-semiconductor-memory-cycle",
-    "theme-ai-storage-tech-evolution",
-    "theme-enterprise-storage-architecture"
-  ],
+  "report_blueprint_id": "standard-industry-report",
   "validation": {
     "portable_contract": "passed",
     "secret_scan": "passed"

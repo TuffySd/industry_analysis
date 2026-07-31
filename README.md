@@ -44,7 +44,7 @@ PYTHONPATH=src ./.venv/bin/python -m industry_skill_distiller run --config confi
 
 ## 当前真实样本验证
 
-参考报告数量不是项目常量。Pipeline 每次扫描 `reports/`，按内容哈希登记和去重，再从当前资料集合重新生成方法卡、方法库、主题蓝图及成熟度门禁。2026-07-30 批次发现 26 份 PDF；本次准确的解析数、方法卡数、主题数、LLM 调用数和 Skill 版本以最新 `runs/<run_id>.json` 为准，不在说明文档中固化初始迭代快照。
+参考报告数量不是项目常量。Pipeline 每次扫描 `reports/`，按内容哈希登记和去重，再从当前资料集合重新生成方法卡、方法库、唯一标准报告蓝图及成熟度门禁。蓝图目录固定来自 `config/standard-industry-report-framework.json`，模型只负责为各章节生成方法、证据、可视化和交付契约，不再识别或发布多个主题。2026-07-30 批次发现 26 份 PDF；本次准确的解析数、方法卡数、章节方法覆盖、LLM 调用数和 Skill 版本以最新 `runs/<run_id>.json` 为准。
 
 - 规范化缓存同时校验文件哈希、normalized schema 和 parser contract；解析器升级会强制重建结构信息；
 - 单篇蒸馏缓存继续纳入完整规范化文档哈希，支持画像和方法卡分块级断点续跑；

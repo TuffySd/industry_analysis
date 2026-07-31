@@ -8,7 +8,8 @@
     "dist_dir": "dist/generate-storage-industry-report",
     "schemas_dir": "schemas",
     "mcp_contracts_file": "mcp/contracts/tools.json",
-    "mcp_bindings_file": "config/mcp-bindings.mock.json"
+    "mcp_bindings_file": "config/mcp-bindings.mock.json",
+    "standard_report_framework_file": "config/standard-industry-report-framework.json"
   },
   "llm": {
     "provider": "mock",
