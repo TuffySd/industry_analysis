@@ -1,0 +1,4 @@
+{
+  "python.envFile": "${workspaceFolder}/intelligentoffice/.env",
+  "python.terminal.useEnvFile": true
+}

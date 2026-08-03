@@ -110,6 +110,10 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(
                 (skill_root / "references/report-blueprint.json").is_file()
             )
+            blueprint_reference = (
+                skill_root / "references/report-blueprint.md"
+            ).read_text(encoding="utf-8")
+            self.assertIn("方法来源锚点", blueprint_reference)
             self.assertGreater(
                 run["stages"]["distill"]["executed_llm_call_count"], 0
             )
@@ -190,6 +194,10 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(
                 result["stages"]["blueprint"]["blueprint_id"],
                 "standard-industry-report",
+            )
+            self.assertEqual(
+                result["stages"]["blueprint"]["llm_call"]["batch_count"],
+                4,
             )
             self.assertTrue(
                 (

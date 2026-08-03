@@ -543,6 +543,20 @@ def _standard_report_blueprint_reference(
         )
         if section.get("gap_description"):
             lines.append(f"- 方法缺口：{section['gap_description']}")
+        for anchor in section.get("source_anchors", []):
+            lines.append(
+                "- 方法来源锚点："
+                f"报告=`{anchor.get('document_id', '')}`；"
+                "方法卡="
+                + "、".join(
+                    f"`{item}`" for item in anchor.get("method_ids", [])
+                )
+                + "；证据="
+                + "、".join(
+                    f"`{item}`" for item in anchor.get("evidence_ids", [])
+                )
+                + f"；继承动作={anchor.get('inherited_structure', '')}"
+            )
         for visual in section.get("visual_requirements", []):
             lines.append(
                 "- 候选可视化："

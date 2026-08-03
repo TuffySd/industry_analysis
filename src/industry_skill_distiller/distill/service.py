@@ -82,6 +82,79 @@ def _compact_method_cards_for_synthesis(
     return compact
 
 
+def _compact_profiles_for_standard_blueprint(
+    profiles: Sequence[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Keep only report intent; the fixed framework supplies chapter structure."""
+
+    def values(item: Dict[str, Any], field: str, count: int) -> List[Any]:
+        return list(item.get(field) or [])[:count]
+
+    compact: List[Dict[str, Any]] = []
+    for profile in profiles:
+        compact.append(
+            {
+                "document_id": profile.get("document_id"),
+                "report_type": profile.get("report_type"),
+                "primary_theme": profile.get("primary_theme"),
+                "secondary_themes": values(profile, "secondary_themes", 4),
+                "objective": profile.get("objective"),
+                "core_questions": values(profile, "core_questions", 5),
+                "analysis_dimensions": values(
+                    profile, "analysis_dimensions", 6
+                ),
+            }
+        )
+    return compact
+
+
+def _compact_report_methods_for_standard_blueprint(
+    reports: Sequence[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Build an anchor index; full method logic already lives in the library."""
+
+    def cut(value: Any, limit: int = 140) -> str:
+        return str(value or "")[:limit]
+
+    def values(
+        card: Dict[str, Any], field: str, count: int, limit: int = 140
+    ) -> List[str]:
+        return [cut(value, limit) for value in list(card.get(field) or [])[:count]]
+
+    compact: List[Dict[str, Any]] = []
+    for report in reports:
+        cards = []
+        for card in report.get("cards") or []:
+            cards.append(
+                {
+                    "method_id": card.get("method_id"),
+                    "title": cut(card.get("title")),
+                    "dimension": cut(card.get("dimension")),
+                    "objective": cut(card.get("objective"), 120),
+                    "questions": values(card, "questions", 2, 100),
+                    "outputs": values(card, "outputs", 2, 100),
+                    "visual_outputs": [
+                        {
+                            "chart_type": visual.get("chart_type"),
+                            "analytical_purpose": cut(
+                                visual.get("analytical_purpose"), 100
+                            ),
+                        }
+                        for visual in list(card.get("visual_outputs") or [])[:1]
+                        if isinstance(visual, dict)
+                    ],
+                    "evidence_ids": list(card.get("evidence_ids") or [])[:4],
+                }
+            )
+        compact.append(
+            {
+                "document_id": report.get("document_id"),
+                "cards": cards,
+            }
+        )
+    return compact
+
+
 def _render_toc_entries(document: NormalizedDocument) -> str:
     entries = [
         {
@@ -183,6 +256,46 @@ def _call_record(operation: str, response: LLMResponse) -> Dict[str, Any]:
         "latency_seconds": response.latency_seconds,
         "retries": response.retries,
         "response_hash": sha256_bytes(response.text.encode("utf-8")),
+    }
+
+
+def _aggregate_call_records(
+    operation: str,
+    records: Sequence[Dict[str, Any]],
+    response_value: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Expose chapter batches as one auditable logical blueprint call."""
+
+    models = [str(item.get("model") or "") for item in records]
+    request_ids = [
+        str(item["request_id"])
+        for item in records
+        if item.get("request_id")
+    ]
+    return {
+        "operation": operation,
+        "cache_hit": bool(records) and all(
+            bool(item.get("cache_hit")) for item in records
+        ),
+        "model": models[0] if models and len(set(models)) == 1 else "batched",
+        "request_id": request_ids[0] if len(request_ids) == 1 else None,
+        "request_ids": request_ids,
+        "finish_reason": "batched",
+        "usage": {
+            "batch_count": len(records),
+            "batches": [dict(item.get("usage") or {}) for item in records],
+        },
+        "latency_seconds": sum(
+            float(item.get("latency_seconds") or 0.0) for item in records
+        ),
+        "retries": sum(int(item.get("retries") or 0) for item in records),
+        "response_hash": sha256_bytes(
+            json.dumps(
+                response_value, ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")
+        ),
+        "batch_count": len(records),
+        "batch_calls": [dict(item) for item in records],
     }
 
 
@@ -628,27 +741,29 @@ class DistillationService:
         report_statistics: Iterable[Dict[str, Any]] = (),
         per_report_methods: Iterable[Dict[str, Any]] = (),
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-        """按原蓝图信息密度生成唯一、不可改写目录的标准蓝图。"""
+        """生成唯一固定目录蓝图；方法卡仅作分析来源锚点。"""
         profiles_payload = list(report_profiles)
         statistics_payload = list(report_statistics)
         report_methods_payload = list(per_report_methods)
-        report_method_signals = _whole_document_theme_signals(
+        compact_profiles = _compact_profiles_for_standard_blueprint(
+            profiles_payload
+        )
+        compact_report_methods = _compact_report_methods_for_standard_blueprint(
             report_methods_payload
         )
         request_payload = {
             "standard_framework": standard_framework,
             "method_library": method_library,
-            "profiles": profiles_payload,
+            "profiles": compact_profiles,
             "report_statistics": statistics_payload,
-            "per_report_methods": report_methods_payload,
-            "report_method_signals": report_method_signals,
+            "per_report_methods": compact_report_methods,
         }
         payload_hash = sha256_bytes(
             json.dumps(
                 request_payload, ensure_ascii=False, sort_keys=True
             ).encode("utf-8")
         )
-        cache_key = "standard-report-blueprint:v1:" + payload_hash
+        cache_key = "standard-report-blueprint:v2:" + payload_hash
         cache_path = self._stage_cache_path(
             "cross-report", "standard-report-blueprint.json"
         )
@@ -668,52 +783,118 @@ class DistillationService:
             )
             return blueprint, cached_blueprint["call_record"]
 
-        request = LLMRequest(
-            operation="map_methods_to_standard_blueprint",
-            messages=[
-                {
-                    "role": "system",
-                    "content": prompts.STANDARD_REPORT_BLUEPRINT_SYSTEM,
-                },
-                {
-                    "role": "user",
-                    "content": prompts.standard_report_blueprint_user(
-                        json.dumps(
-                            standard_framework,
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ),
-                        json.dumps(
-                            method_library,
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ),
-                        json.dumps(
-                            profiles_payload,
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ),
-                        json.dumps(
-                            report_method_signals,
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ),
-                        json.dumps(
-                            statistics_payload,
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ),
+        batch_records: List[Dict[str, Any]] = []
+        merged_mappings: List[Dict[str, Any]] = []
+        for chapter in standard_framework.get("outline") or []:
+            batch_framework = copy.deepcopy(standard_framework)
+            batch_framework["outline"] = [copy.deepcopy(chapter)]
+            chapter_id = str(chapter.get("section_id") or "chapter")
+            safe_chapter_id = re.sub(r"[^A-Za-z0-9._-]+", "-", chapter_id)
+            batch_payload = {
+                "standard_framework": batch_framework,
+                "method_library": method_library,
+                "profiles": compact_profiles,
+                "per_report_methods": compact_report_methods,
+            }
+            batch_hash = sha256_bytes(
+                json.dumps(
+                    batch_payload, ensure_ascii=False, sort_keys=True
+                ).encode("utf-8")
+            )
+            batch_key = "standard-section-method-map:v2:" + batch_hash
+            batch_path = self._stage_cache_path(
+                "cross-report",
+                f"standard-section-method-map-{safe_chapter_id}.json",
+            )
+            cached_batch = self._load_stage_cache(batch_path, batch_key)
+            if cached_batch is not None:
+                batch_mapping = cached_batch["value"]
+                batch_record = cached_batch["call_record"]
+            else:
+                request = LLMRequest(
+                    operation="map_methods_to_standard_blueprint",
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": prompts.STANDARD_REPORT_BLUEPRINT_SYSTEM,
+                        },
+                        {
+                            "role": "user",
+                            "content": prompts.standard_report_blueprint_user(
+                                json.dumps(
+                                    batch_framework,
+                                    ensure_ascii=False,
+                                    separators=(",", ":"),
+                                ),
+                                json.dumps(
+                                    method_library,
+                                    ensure_ascii=False,
+                                    separators=(",", ":"),
+                                ),
+                                json.dumps(
+                                    compact_profiles,
+                                    ensure_ascii=False,
+                                    separators=(",", ":"),
+                                ),
+                                json.dumps(
+                                    compact_report_methods,
+                                    ensure_ascii=False,
+                                    separators=(",", ":"),
+                                ),
+                            ),
+                        },
+                    ],
+                    response_schema=self._schema(
+                        "section-method-mapping.schema.json"
                     ),
-                },
-            ],
-            response_schema=self._schema(
-                "section-method-mapping.schema.json"
+                    context=batch_payload,
+                    max_output_tokens=12000,
+                    idempotency_key=batch_key,
+                )
+                response = self.llm.generate_structured(request)
+                batch_mapping = _require_parsed(response)
+                batch_record = _call_record(request.operation, response)
+                _validate_section_method_mapping(
+                    batch_mapping,
+                    batch_framework,
+                    method_library,
+                    report_methods_payload,
+                )
+                self._save_stage_cache(
+                    batch_path,
+                    batch_key,
+                    batch_mapping,
+                    batch_record,
+                )
+            _validate_section_method_mapping(
+                batch_mapping,
+                batch_framework,
+                method_library,
+                report_methods_payload,
+            )
+            merged_mappings.extend(
+                copy.deepcopy(batch_mapping.get("mappings") or [])
+            )
+            batch_records.append(batch_record)
+
+        known_dimension_ids = {
+            str(item.get("dimension_id") or "")
+            for item in method_library.get("dimensions") or []
+            if item.get("dimension_id")
+        }
+        used_dimension_ids = {
+            str(dimension_id)
+            for item in merged_mappings
+            for dimension_id in item.get("dimension_ids") or []
+        }
+        mapping = {
+            "schema_version": "1.0",
+            "framework_id": str(standard_framework["framework_id"]),
+            "mappings": merged_mappings,
+            "unmapped_dimension_ids": sorted(
+                known_dimension_ids - used_dimension_ids
             ),
-            context=request_payload,
-            idempotency_key=cache_key,
-        )
-        response = self.llm.generate_structured(request)
-        mapping = _require_parsed(response)
+        }
         _validate_section_method_mapping(
             mapping,
             standard_framework,
@@ -737,7 +918,11 @@ class DistillationService:
             blueprint,
             self.schemas_dir / "standard-report-blueprint.schema.json",
         )
-        call_record = _call_record(request.operation, response)
+        call_record = _aggregate_call_records(
+            "map_methods_to_standard_blueprint",
+            batch_records,
+            mapping,
+        )
         call_record["mapped_section_count"] = len(mapping["mappings"])
         call_record["mapped_dimension_count"] = blueprint[
             "coverage_summary"

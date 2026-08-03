@@ -2,6 +2,7 @@ import json
 import random
 import re
 import socket
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -161,6 +162,7 @@ class OpenAICompatibleChatClient:
                 urllib.error.URLError,
                 TimeoutError,
                 socket.timeout,
+                ssl.SSLError,
                 ConnectionError,
                 json.JSONDecodeError,
             ) as exc:

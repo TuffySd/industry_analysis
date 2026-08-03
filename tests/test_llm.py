@@ -1,5 +1,7 @@
 import os
+import ssl
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 from industry_skill_distiller.config import LLMConfig
@@ -196,6 +198,37 @@ class OpenAICompatibleClientTests(unittest.TestCase):
         self.assertEqual(
             captured["authorization"], "Bearer already-formatted-token"
         )
+
+    def test_ssl_transport_error_is_retried(self):
+        env = {
+            "TEST_LLM_BASE_URL": "https://llm.example.internal/v1",
+            "TEST_LLM_API_KEY": "test-only-key",
+            "TEST_LLM_MODEL": "test-model",
+        }
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return b'{"choices":[{"message":{"content":"OK"}}]}'
+
+        with patch.dict(os.environ, env, clear=False), patch(
+            "urllib.request.urlopen",
+            side_effect=[ssl.SSLError("bad record mac"), FakeResponse()],
+        ) as urlopen, patch("time.sleep"):
+            client = OpenAICompatibleChatClient(
+                replace(self.config(), max_retries=1)
+            )
+            _, retries, _ = client._post(
+                {"model": "test", "messages": []}
+            )
+
+        self.assertEqual(retries, 1)
+        self.assertEqual(urlopen.call_count, 2)
 
 
 if __name__ == "__main__":
